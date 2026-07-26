@@ -25,6 +25,8 @@ services:
       # Both live under the single /music mount so a move is an intra-volume rename.
       - DOWNLOAD_DIR=/music/downloads
       - LIBRARY_DIR=/music
+      # Drop a blank .ndignore in the staging folder so Navidrome ignores it.
+      - ENSURE_NDIGNORE=true
     volumes:
       - /mnt/sec/media/music:/music
     depends_on:
