@@ -1,4 +1,5 @@
 import os
+import time
 import shutil
 import asyncio
 import logging
@@ -14,10 +15,18 @@ DOWNLOAD_DIR = os.environ.get('DOWNLOAD_DIR', '/downloads')
 LIBRARY_DIR = os.environ.get('LIBRARY_DIR', '/music')
 LISTEN_PORT = int(os.environ.get('PORT', '3010'))
 AUDIO_EXTENSIONS = {'.mp3', '.m4a', '.opus', '.ogg', '.flac', '.wav'}
+IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
 # When the download folder lives inside a Navidrome library, drop a blank
 # .ndignore in it so Navidrome skips the staging area (a blank .ndignore makes
 # Navidrome ignore the folder and all subfolders). Set to false to disable.
 ENSURE_NDIGNORE = os.environ.get('ENSURE_NDIGNORE', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
+# yt-dlp leaves a per-download thumbnail image; when the audio fails to download
+# or is later deleted, that image is orphaned. Periodically remove image files
+# that have no matching audio/partial sibling (and are older than the guard age,
+# so a thumbnail for an in-progress download is never touched).
+CLEAN_ORPHAN_THUMBS = os.environ.get('CLEAN_ORPHAN_THUMBS', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
+ORPHAN_AGE_SECS = int(os.environ.get('ORPHAN_AGE_SECS', '300'))
+SWEEP_INTERVAL_SECS = 60
 
 # Per-file session state, keyed by absolute path. The list of files itself is
 # derived on demand from the download folder (see scan_files); this only records
@@ -29,6 +38,47 @@ file_state = {}
 
 def is_audio_file(path):
     return os.path.splitext(path)[1].lower() in AUDIO_EXTENSIONS
+
+
+def is_image_file(path):
+    return os.path.splitext(path)[1].lower() in IMAGE_EXTENSIONS
+
+
+def sweep_orphan_thumbnails():
+    """Remove leftover thumbnail images that have no matching audio or in-progress
+    download. yt-dlp names the thumbnail after the output template (`<stem>.jpg`),
+    so an image is considered orphaned when no non-image sibling in the same folder
+    shares its base name (i.e. no `<stem>.m4a`, no `<stem>.*.part`, etc.). An age
+    guard avoids touching a thumbnail whose download is still running. Returns the
+    list of removed paths."""
+    if not CLEAN_ORPHAN_THUMBS or not os.path.isdir(DOWNLOAD_DIR):
+        return []
+    now = time.time()
+    removed = []
+    for root, dirs, names in os.walk(DOWNLOAD_DIR):
+        dirs[:] = [d for d in dirs if not d.startswith('.')]
+        for name in names:
+            if name.startswith('.') or not is_image_file(name):
+                continue
+            stem = os.path.splitext(name)[0]
+            # Kept alive by any non-image sibling that belongs to the same download
+            # (the final audio file, or a yt-dlp temp/partial like `<stem>.f140.m4a.part`).
+            busy = any(
+                other != name and not is_image_file(other) and other.startswith(stem + '.')
+                for other in names
+            )
+            if busy:
+                continue
+            path = os.path.join(root, name)
+            try:
+                if now - os.path.getmtime(path) < ORPHAN_AGE_SECS:
+                    continue
+                os.remove(path)
+                removed.append(path)
+                log.info(f"Removed orphaned thumbnail: {path}")
+            except OSError as e:
+                log.warning(f"Could not remove orphaned image {path}: {e}")
+    return removed
 
 
 def _is_hidden(rel_path):
@@ -120,18 +170,40 @@ def ensure_ndignore():
         log.warning(f"Could not create .ndignore in {DOWNLOAD_DIR}: {e}")
 
 
+async def sweep_loop(app):
+    """Background task: periodically remove orphaned thumbnail images."""
+    if not CLEAN_ORPHAN_THUMBS:
+        return
+    loop = asyncio.get_running_loop()
+    try:
+        while True:
+            await asyncio.sleep(SWEEP_INTERVAL_SECS)
+            removed = await loop.run_in_executor(None, sweep_orphan_thumbnails)
+            if removed:
+                await notify_refresh(app)
+    except asyncio.CancelledError:
+        pass
+    except Exception as e:
+        log.error(f"Orphan sweep error: {e}")
+
+
 async def start_watcher(app):
     app['ws_clients'] = []
     ensure_ndignore()
+    sweep_orphan_thumbnails()
     app['watcher_task'] = asyncio.create_task(watch_downloads(app))
+    app['sweep_task'] = asyncio.create_task(sweep_loop(app))
 
 
 async def stop_watcher(app):
-    app['watcher_task'].cancel()
-    try:
-        await app['watcher_task']
-    except asyncio.CancelledError:
-        pass
+    for key in ('watcher_task', 'sweep_task'):
+        task = app.get(key)
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 # --- API routes ---

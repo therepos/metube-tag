@@ -27,6 +27,8 @@ services:
       - LIBRARY_DIR=/music
       # Drop a blank .ndignore in the staging folder so Navidrome ignores it.
       - ENSURE_NDIGNORE=true
+      # Remove leftover yt-dlp thumbnails with no matching audio (orphaned covers).
+      - CLEAN_ORPHAN_THUMBS=true
     volumes:
       - /mnt/sec/media/music:/music
     depends_on:
