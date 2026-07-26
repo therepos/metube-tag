@@ -2,6 +2,9 @@ services:
   metube:
     image: ghcr.io/alexta69/metube:latest
     container_name: metube
+    environment:
+      # Deleting a completed download from the MeTube UI also removes the file on disk.
+      - DELETE_FILE_ON_TRASHCAN=true
     volumes:
       - /mnt/sec/media/music/downloads:/downloads
       - /mnt/sec/apps/metube/config:/downloads/.metube
@@ -17,8 +20,13 @@ services:
     container_name: metube-tag
     ports:
       - "3010:3010"
+    environment:
+      # Staging folder the overlay lists/renames, and the library root it moves files into.
+      # Both live under the single /music mount so a move is an intra-volume rename.
+      - DOWNLOAD_DIR=/music/downloads
+      - LIBRARY_DIR=/music
     volumes:
-      - /mnt/sec/media/music/downloads:/downloads
+      - /mnt/sec/media/music:/music
     depends_on:
       - metube
     restart: unless-stopped
