@@ -14,6 +14,10 @@ DOWNLOAD_DIR = os.environ.get('DOWNLOAD_DIR', '/downloads')
 LIBRARY_DIR = os.environ.get('LIBRARY_DIR', '/music')
 LISTEN_PORT = int(os.environ.get('PORT', '3010'))
 AUDIO_EXTENSIONS = {'.mp3', '.m4a', '.opus', '.ogg', '.flac', '.wav'}
+# When the download folder lives inside a Navidrome library, drop a blank
+# .ndignore in it so Navidrome skips the staging area (a blank .ndignore makes
+# Navidrome ignore the folder and all subfolders). Set to false to disable.
+ENSURE_NDIGNORE = os.environ.get('ENSURE_NDIGNORE', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 
 # Per-file session state, keyed by absolute path. The list of files itself is
 # derived on demand from the download folder (see scan_files); this only records
@@ -99,8 +103,26 @@ async def watch_downloads(app):
         log.error(f"File watcher error: {e}")
 
 
+def ensure_ndignore():
+    """Ensure a blank .ndignore exists in the download folder so Navidrome, which
+    shares this tree as its music library, ignores the staging area. Without it,
+    Navidrome indexes raw downloads and, on tag/rename, leaves 'missing' ghosts."""
+    if not ENSURE_NDIGNORE:
+        return
+    try:
+        os.makedirs(DOWNLOAD_DIR, exist_ok=True)
+        marker = os.path.join(DOWNLOAD_DIR, '.ndignore')
+        if not os.path.exists(marker):
+            with open(marker, 'a'):
+                pass
+            log.info(f"Created {marker} so Navidrome skips the downloads folder")
+    except Exception as e:
+        log.warning(f"Could not create .ndignore in {DOWNLOAD_DIR}: {e}")
+
+
 async def start_watcher(app):
     app['ws_clients'] = []
+    ensure_ndignore()
     app['watcher_task'] = asyncio.create_task(watch_downloads(app))
 
 
