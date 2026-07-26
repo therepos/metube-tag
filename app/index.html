@@ -12,190 +12,111 @@
 
     /* Floating button */
     .fab {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      background: #3b82f6;
-      color: #fff;
-      border: none;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-      z-index: 1000;
+      position: fixed; bottom: 24px; right: 24px;
+      width: 52px; height: 52px; border-radius: 50%;
+      background: #3b82f6; color: #fff; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25); z-index: 1000;
       transition: transform 0.15s, background 0.15s;
     }
     .fab:hover { background: #2563eb; transform: scale(1.05); }
     .fab svg { width: 22px; height: 22px; }
 
-    /* Badge */
     .fab-badge {
-      position: absolute;
-      top: -4px;
-      right: -4px;
-      background: #ef4444;
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      min-width: 20px;
-      height: 20px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 5px;
-      display: none;
+      position: absolute; top: -4px; right: -4px;
+      background: #ef4444; color: #fff; font-size: 11px; font-weight: 700;
+      min-width: 20px; height: 20px; border-radius: 10px;
+      display: none; align-items: center; justify-content: center; padding: 0 5px;
     }
     .fab-badge.show { display: flex; }
 
-    /* Connection dot on FAB */
     .fab-dot {
-      position: absolute;
-      bottom: 2px;
-      right: 2px;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #22c55e;
-      border: 2px solid #3b82f6;
+      position: absolute; bottom: 2px; right: 2px;
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #22c55e; border: 2px solid #3b82f6;
     }
     .fab-dot.disconnected { background: #ef4444; }
 
-    /* Drawer overlay */
-    .drawer-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.3);
-      z-index: 1001;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s;
-    }
-    .drawer-overlay.open { opacity: 1; pointer-events: auto; }
-
     /* Drawer */
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 1001; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+    .drawer-overlay.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      max-height: 70vh;
-      background: #fff;
-      border-radius: 16px 16px 0 0;
-      z-index: 1002;
-      transform: translateY(100%);
-      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+      position: fixed; bottom: 0; left: 0; right: 0; max-height: 74vh;
+      background: #fff; border-radius: 16px 16px 0 0; z-index: 1002;
+      transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+      display: flex; flex-direction: column; box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
     }
     .drawer.open { transform: translateY(0); }
-
-    .drawer-handle {
-      width: 36px;
-      height: 4px;
-      border-radius: 2px;
-      background: #d1d5db;
-      margin: 10px auto 6px;
-      cursor: grab;
-    }
-    .drawer-header {
-      padding: 4px 20px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid #eee;
-    }
+    .drawer-handle { width: 36px; height: 4px; border-radius: 2px; background: #d1d5db; margin: 10px auto 6px; cursor: grab; }
+    .drawer-header { padding: 4px 18px 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #eee; }
     .drawer-header h2 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
     .drawer-header .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
-    .drawer-close {
-      background: none;
-      border: none;
-      font-size: 22px;
-      color: #999;
-      cursor: pointer;
-      padding: 4px 8px;
-      line-height: 1;
-    }
-    .drawer-close:hover { color: #333; }
-
-    .drawer-body {
-      padding: 14px 20px 20px;
-      overflow-y: auto;
-      flex: 1;
-    }
-
-    /* File cards */
-    .file-card {
-      background: #f9f9f9;
-      border: 1px solid #e5e5e5;
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-    }
-    .file-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .file-name { font-size: 13px; font-weight: 500; word-break: break-all; }
-
-    .badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap; }
-    .badge-new { background: #dbeafe; color: #1d4ed8; }
-    .badge-tagged { background: #d1fae5; color: #047857; }
-    .badge-processing { background: #fef3c7; color: #92400e; }
-    .badge-skipped { background: #f3f4f6; color: #6b7280; }
-    .badge-error { background: #fce4e4; color: #b91c1c; }
-
-    .fields-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .field label { display: block; font-size: 11px; color: #888; margin-bottom: 3px; }
-    .field input[type="text"] { width: 100%; padding: 6px 8px; font-size: 12px; border: 1px solid #ddd; border-radius: 5px; background: #fff; }
-    .cover-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 12px; }
-    .cover-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-    .actions-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-
-    .btn { padding: 5px 14px; font-size: 12px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: #fff; font-weight: 500; }
-    .btn-tag { background: #3b82f6; color: #fff; border: none; }
-    .btn-tag:hover { background: #2563eb; }
-    .btn-skip { color: #888; }
-    .btn-retag { font-size: 11px; color: #888; padding: 3px 10px; }
-    .btn-move { background: #059669; color: #fff; border: none; }
-    .btn-move:hover { background: #047857; }
-    .btn-move-sm { font-size: 11px; padding: 3px 10px; background: #059669; color: #fff; border: none; }
-    .btn-move-sm:hover { background: #047857; }
-
     .drawer-actions { display: flex; align-items: center; gap: 6px; }
-    .btn-refresh { font-size: 12px; color: #666; padding: 4px 10px; }
+    .btn-refresh { font: inherit; font-size: 12px; color: #666; background: #fff; border: 1px solid #e5e7eb; border-radius: 7px; padding: 5px 10px; cursor: pointer; }
     .btn-refresh:hover { color: #222; }
-    .done-actions { display: flex; align-items: center; gap: 6px; }
+    .drawer-close { background: none; border: none; font-size: 22px; color: #999; cursor: pointer; padding: 4px 8px; line-height: 1; }
+    .drawer-close:hover { color: #333; }
+    .drawer-body { padding: 8px 14px 18px; overflow-y: auto; flex: 1; }
 
-    .done-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
-    .done-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .done-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .meta-info { font-size: 11px; color: #999; margin-top: 2px; }
-    .recent-label { font-size: 11px; color: #aaa; letter-spacing: 0.3px; margin: 12px 0 6px; text-transform: uppercase; }
-    .empty-state { text-align: center; padding: 24px; color: #aaa; font-size: 13px; }
+    /* Column header + rows share one grid template */
+    .cols, .row, .drow {
+      display: grid;
+      grid-template-columns: 78px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 190px;
+      gap: 10px; align-items: center;
+    }
+    .cols { padding: 6px 10px 8px; }
+    .cols span { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9aa1ab; }
+    .cols .right { text-align: right; }
+
+    .row { padding: 7px 10px; border-radius: 9px; }
+    .row:hover { background: rgba(59,130,246,.05); }
+    .drow { padding: 9px 10px; border-top: 1px solid #eee; }
+
+    .divider { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #b6bcc4; margin: 12px 0 2px; padding: 0 10px; }
+
+    .chip { justify-self: start; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 5px; white-space: nowrap; }
+    .chip-new { background: #dbeafe; color: #1d4ed8; }
+    .chip-tagged { background: #d1fae5; color: #047857; }
+    .chip-processing { background: #fef3c7; color: #92400e; }
+    .chip-skipped { background: #f1f2f4; color: #6b7280; }
+    .chip-error { background: #fce4e4; color: #b91c1c; }
+
+    .fld { width: 100%; min-width: 0; font: inherit; font-size: 13px; color: #1a1a1a; background: #fff; border: 1px solid #d7dade; border-radius: 7px; padding: 7px 9px; }
+    .fld::placeholder { color: #9aa1ab; }
+    .fld:focus { outline: 2px solid #3b82f6; outline-offset: -1px; border-color: transparent; }
+    .fld:disabled { opacity: .55; }
+
+    .acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+    .ibtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #6b7280; cursor: pointer; transition: background .12s, color .12s; }
+    .ibtn svg { width: 18px; height: 18px; }
+    .ibtn:hover { background: rgba(0,0,0,.06); color: #1a1a1a; }
+    .ibtn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+    .ibtn:disabled { opacity: .5; cursor: default; }
+    .ibtn.cover.on { color: #3b82f6; background: #dbeafe; }
+    .ibtn.apply { color: #fff; background: #3b82f6; }
+    .ibtn.apply:hover { background: #2563eb; }
+    .ibtn.move { color: #fff; background: #059669; }
+    .ibtn.move:hover { background: #047857; }
+    .ibtn.del:hover { color: #b91c1c; background: rgba(185,28,28,.10); }
+    .ibtn.del.confirm { color: #fff; background: #dc2626; }
+
+    .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #92400e; border-top-color: transparent; animation: sp .7s linear infinite; }
+    @keyframes sp { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+    .dcell { font-size: 13px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .dcell.name { color: #1a1a1a; font-weight: 500; }
+    .dcell.empty { color: #b6bcc4; }
+
+    .empty-state { text-align: center; padding: 28px; color: #aaa; font-size: 13px; }
 
     /* Toast */
     .toast {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: #1f2937;
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 500;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
-      z-index: 1100;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s, transform 0.2s;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 8px;
+      font-size: 13px; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      z-index: 1100; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+      display: flex; align-items: center; gap: 8px;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .toast.success { background: #047857; }
@@ -208,24 +129,33 @@
       .drawer-header { border-color: #333; }
       .drawer-close { color: #666; }
       .drawer-close:hover { color: #ccc; }
-      .file-card { background: #2a2a2a; border-color: #333; }
-      .file-card input[type="text"] { background: #333; color: #e5e5e5; border-color: #444; }
-      .badge-new { background: #1e3a5f; color: #7bb8f0; }
-      .badge-tagged { background: #1a3a2a; color: #6bcf8e; }
-      .badge-processing { background: #3a3520; color: #e0c060; }
-      .badge-skipped { background: #333; color: #888; }
-      .done-item { border-color: #333; }
-      .btn { background: #333; border-color: #444; color: #ccc; }
-      .btn-tag { background: #3b82f6; color: #fff; border: none; }
-      .btn-move, .btn-move-sm { background: #059669; color: #fff; border: none; }
-      .btn-refresh { background: #333; color: #aaa; }
+      .btn-refresh { background: #333; border-color: #444; color: #aaa; }
       .btn-refresh:hover { color: #eee; }
-      .meta-info { color: #666; }
+      .cols span { color: #6b7280; }
+      .row:hover { background: rgba(59,130,246,.12); }
+      .drow { border-color: #333; }
+      .chip-new { background: #1e3a5f; color: #7bb8f0; }
+      .chip-tagged { background: #1a3a2a; color: #6bcf8e; }
+      .chip-processing { background: #3a3520; color: #e0c060; }
+      .chip-skipped { background: #333; color: #9aa1ab; }
+      .chip-error { background: #4a2020; color: #f0a0a0; }
+      .fld { background: #171a1f; color: #e5e5e5; border-color: #363b43; }
+      .fld::placeholder { color: #6b7280; }
+      .ibtn { color: #9aa1ab; }
+      .ibtn:hover { background: rgba(255,255,255,.08); color: #e5e5e5; }
+      .ibtn.cover.on { color: #7bb8f0; background: #1e3a5f; }
+      .dcell { color: #9aa1ab; }
+      .dcell.name { color: #e5e5e5; }
+      .dcell.empty { color: #555; }
     }
 
     @media (max-width: 640px) {
-      .fields-row { grid-template-columns: 1fr; }
-      .drawer { max-height: 85vh; }
+      .drawer { max-height: 88vh; }
+      .cols { display: none; }
+      .row, .drow { grid-template-columns: 1fr 1fr; }
+      .row .chip, .drow .chip { grid-column: 1 / -1; }
+      .row .input-filename, .drow .name { grid-column: 1 / -1; }
+      .acts { grid-column: 1 / -1; justify-content: flex-start; }
     }
   </style>
 </head>
@@ -252,7 +182,7 @@
   <div class="drawer-header">
     <h2>Audio tagger <span class="dot" id="drawer-dot"></span></h2>
     <div class="drawer-actions">
-      <button class="btn btn-refresh" id="refresh-btn" onclick="loadFiles()" title="Rescan downloads">&#8635; Refresh</button>
+      <button class="btn-refresh" id="refresh-btn" onclick="loadFiles()" title="Rescan downloads">&#8635; Refresh</button>
       <button class="drawer-close" onclick="toggleDrawer()">&times;</button>
     </div>
   </div>
@@ -276,15 +206,26 @@ let drawerOpen = false;
 let ws;
 
 // Client-side drafts keyed by file path, so typed-but-not-applied edits survive
-// list refreshes (the file list is now re-fetched from disk on every change).
+// the disk-derived list refreshes.
 const drafts = {};
+
+function svg(inner) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+}
+const ICON = {
+  cover:  svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>'),
+  apply:  svg('<path d="M20 6L9 17l-5-5"/>'),
+  move:   svg('<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>'),
+  ignore: svg('<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><path d="M1 1l22 22"/>'),
+  del:    svg('<path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/><path d="M10 11v6M14 11v6"/>'),
+  retag:  svg('<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>'),
+};
 
 function toggleDrawer() {
   drawerOpen = !drawerOpen;
   drawer.classList.toggle('open', drawerOpen);
   drawerOverlay.classList.toggle('open', drawerOpen);
   fab.style.display = drawerOpen ? 'none' : 'flex';
-  // Always show the current folder contents when opening.
   if (drawerOpen) loadFiles();
 }
 
@@ -308,10 +249,7 @@ function connectWS() {
   };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    // The server just tells us "something changed" — we pull the fresh listing.
-    if (msg.type === 'refresh') {
-      loadFiles();
-    }
+    if (msg.type === 'refresh') loadFiles();
   };
 }
 
@@ -319,7 +257,6 @@ async function loadFiles() {
   try {
     const resp = await fetch('/tagger/files');
     const fresh = await resp.json();
-    // Prefer a live client draft over whatever the server echoed back.
     for (const f of fresh) {
       if (drafts[f.path]) f.draft = drafts[f.path];
     }
@@ -330,16 +267,20 @@ async function loadFiles() {
   }
 }
 
+function stemOf(name) { return name.replace(/\.[^./]+$/, ''); }
+
+function coverOn(f) {
+  const d = drafts[f.path] || f.draft || {};
+  return d.use_default_cover !== false;
+}
+
 function render() {
-  const newFiles = [];
-  const doneFiles = [];
+  const active = [];
+  const done = [];
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
-    if (f.status === 'new' || f.status === 'processing' || f.status === 'error') {
-      newFiles.push({f, i});
-    } else if (f.status === 'tagged' || f.status === 'skipped') {
-      doneFiles.push({f, i});
-    }
+    if (f.status === 'tagged' || f.status === 'skipped') done.push({f, i});
+    else active.push({f, i});
   }
 
   updateBadge();
@@ -349,141 +290,136 @@ function render() {
     return;
   }
 
-  let html = '';
+  let html = '<div class="cols"><span>Status</span><span>Filename</span><span>Artist</span><span>Album</span><span class="right">Actions</span></div>';
 
-  for (const {f, i} of newFiles) {
-    const badgeClass = f.status === 'new' ? 'badge-new' : f.status === 'processing' ? 'badge-processing' : 'badge-error';
-    const badgeText = f.status === 'new' ? 'NEW' : f.status === 'processing' ? 'PROCESSING' : 'ERROR';
-    const disabled = f.status === 'processing' ? 'disabled' : '';
-    const draft = f.draft || {};
+  for (const {f, i} of active) {
+    const chip = f.status === 'new' ? ['chip-new', 'New']
+      : f.status === 'processing' ? ['chip-processing', 'Working']
+      : ['chip-error', 'Error'];
+    const dis = f.status === 'processing' ? 'disabled' : '';
+    const draft = drafts[f.path] || f.draft || {};
+
+    const actions = f.status === 'processing'
+      ? `<span class="ibtn" title="Applying…"><span class="spin"></span></span>`
+      : `
+        <button class="ibtn del" data-action="delete" data-index="${i}" title="Delete" aria-label="Delete">${ICON.del}</button>
+        <button class="ibtn cover ${coverOn(f) ? 'on' : ''}" data-action="cover" data-index="${i}" title="Embed default cover" aria-label="Embed default cover">${ICON.cover}</button>
+        <button class="ibtn apply" data-action="tag" data-index="${i}" title="Apply tags" aria-label="Apply tags">${ICON.apply}</button>
+        <button class="ibtn move" data-action="move" data-index="${i}" title="Move to library" aria-label="Move to library">${ICON.move}</button>
+        <button class="ibtn ignore" data-action="skip" data-index="${i}" title="Ignore" aria-label="Ignore">${ICON.ignore}</button>`;
 
     html += `
-      <div class="file-card" data-index="${i}">
-        <div class="file-header">
-          <span class="badge ${badgeClass}">${badgeText}</span>
-          <span class="file-name">${esc(f.filename)}</span>
-        </div>
-        <div class="fields-row">
-          <div class="field">
-            <label>Filename</label>
-            <input type="text" class="input-filename" placeholder="Enter filename" value="${escAttr(draft.custom_filename ?? '')}" ${disabled} />
-          </div>
-          <div class="field">
-            <label>Artist</label>
-            <input type="text" class="input-artist" placeholder="Enter artist" value="${escAttr(draft.artist ?? '')}" ${disabled} />
-          </div>
-          <div class="field">
-            <label>Album</label>
-            <input type="text" class="input-album" placeholder="Enter album" value="${escAttr(draft.album ?? '')}" ${disabled} />
-          </div>
-        </div>
-        <div class="cover-row">
-          <label><input type="checkbox" class="input-cover" ${draft.use_default_cover === false ? '' : 'checked'} ${disabled} /> Default cover</label>
-        </div>
-        <div class="actions-row">
-          <button class="btn btn-skip" data-action="skip" data-index="${i}" ${disabled}>Skip</button>
-          <button class="btn btn-move" data-action="move" data-index="${i}" ${disabled}>Move to library</button>
-          <button class="btn btn-tag" data-action="tag" data-index="${i}" ${disabled}>
-            ${f.status === 'processing' ? 'Applying...' : 'Apply tags'}
-          </button>
-        </div>
+      <div class="row" data-index="${i}">
+        <span class="chip ${chip[0]}">${chip[1]}</span>
+        <input type="text" class="fld input-filename" placeholder="${escAttr(stemOf(f.filename))}" value="${escAttr(draft.custom_filename ?? '')}" ${dis} aria-label="Filename" />
+        <input type="text" class="fld input-artist" placeholder="Artist" value="${escAttr(draft.artist ?? '')}" ${dis} aria-label="Artist" />
+        <input type="text" class="fld input-album" placeholder="Album" value="${escAttr(draft.album ?? '')}" ${dis} aria-label="Album" />
+        <div class="acts">${actions}</div>
       </div>`;
   }
 
-  if (doneFiles.length > 0) {
-    html += '<div class="recent-label">Recent</div>';
-    for (const {f, i} of doneFiles) {
-      const badgeClass = f.status === 'tagged' ? 'badge-tagged' : 'badge-skipped';
-      const badgeText = f.status === 'tagged' ? 'DONE' : 'SKIPPED';
+  if (done.length > 0) {
+    html += '<div class="divider">Done</div>';
+    for (const {f, i} of done) {
+      const chip = f.status === 'tagged' ? ['chip-tagged', 'Tagged'] : ['chip-skipped', 'Skipped'];
       const meta = f.meta || {};
-      const parts = [meta.artist, meta.album, meta.use_default_cover ? 'default cover' : ''].filter(Boolean);
-      const metaStr = parts.map(p => esc(p)).join(' &middot; ');
-
+      const artist = meta.artist || '';
+      const album = meta.album || '';
       html += `
-        <div class="done-item">
-          <div class="done-info">
-            <span class="badge ${badgeClass}">${badgeText}</span>
-            <div style="min-width:0;">
-              <div class="done-name">${esc(f.filename)}</div>
-              ${metaStr ? `<div class="meta-info">${metaStr}</div>` : ''}
-            </div>
-          </div>
-          <div class="done-actions">
-            ${f.status === 'tagged' ? `<button class="btn btn-retag" data-action="retag" data-index="${i}">Re-tag</button>` : ''}
-            <button class="btn btn-move-sm" data-action="move" data-index="${i}">Move</button>
+        <div class="drow" data-index="${i}">
+          <span class="chip ${chip[0]}">${chip[1]}</span>
+          <span class="dcell name" title="${escAttr(f.filename)}">${esc(f.filename)}</span>
+          <span class="dcell ${artist ? '' : 'empty'}">${artist ? esc(artist) : '—'}</span>
+          <span class="dcell ${album ? '' : 'empty'}">${album ? esc(album) : '—'}</span>
+          <div class="acts">
+            <button class="ibtn del" data-action="delete" data-index="${i}" title="Delete" aria-label="Delete">${ICON.del}</button>
+            ${f.status === 'tagged' ? `<button class="ibtn" data-action="retag" data-index="${i}" title="Re-tag" aria-label="Re-tag">${ICON.retag}</button>` : `<button class="ibtn" data-action="retag" data-index="${i}" title="Tag it" aria-label="Tag it">${ICON.retag}</button>`}
+            <button class="ibtn move" data-action="move" data-index="${i}" title="Move to library" aria-label="Move to library">${ICON.move}</button>
           </div>
         </div>`;
     }
   }
 
-  if (!html) {
-    html = '<div class="empty-state">No audio files in downloads.</div>';
-  }
-
   fileList.innerHTML = html;
+  wireEvents();
+}
 
-  // Wire up button events (avoids HTML/JS quoting issues with special chars in paths)
+function wireEvents() {
   fileList.querySelectorAll('button[data-action]').forEach(btn => {
     const idx = parseInt(btn.dataset.index, 10);
     const action = btn.dataset.action;
     btn.addEventListener('click', () => {
       if (action === 'tag') tagFile(idx);
+      else if (action === 'move') moveFile(idx);
       else if (action === 'skip') skipFile(idx);
       else if (action === 'retag') retagFile(idx);
-      else if (action === 'move') moveFile(idx);
+      else if (action === 'cover') toggleCover(idx, btn);
+      else if (action === 'delete') armOrDelete(idx, btn);
     });
   });
 
-  // Persist input edits into the draft (both on the file and in the drafts map)
-  // so they survive re-renders and disk-triggered refreshes.
-  fileList.querySelectorAll('.file-card').forEach(card => {
-    const idx = parseInt(card.dataset.index, 10);
+  fileList.querySelectorAll('.row').forEach(row => {
+    const idx = parseInt(row.dataset.index, 10);
     const f = files[idx];
     if (!f) return;
     const sync = () => {
+      const prev = drafts[f.path] || {};
       const draft = {
-        custom_filename: card.querySelector('.input-filename')?.value || '',
-        artist: card.querySelector('.input-artist')?.value || '',
-        album: card.querySelector('.input-album')?.value || '',
-        use_default_cover: card.querySelector('.input-cover')?.checked ?? true,
+        custom_filename: row.querySelector('.input-filename')?.value || '',
+        artist: row.querySelector('.input-artist')?.value || '',
+        album: row.querySelector('.input-album')?.value || '',
+        use_default_cover: prev.use_default_cover ?? true,
       };
       f.draft = draft;
       drafts[f.path] = draft;
     };
-    card.querySelectorAll('input').forEach(inp => inp.addEventListener('input', sync));
-    card.querySelectorAll('input[type="checkbox"]').forEach(inp => inp.addEventListener('change', sync));
+    row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', sync));
   });
 }
 
-async function tagFile(index) {
-  const f = files[index];
-  if (!f) return;
-  const card = fileList.querySelector(`.file-card[data-index="${index}"]`);
-  if (!card) return;
-
-  const data = {
+function readDraft(idx) {
+  const f = files[idx];
+  const row = fileList.querySelector(`.row[data-index="${idx}"]`);
+  const cover = row?.querySelector('.ibtn.cover');
+  return {
     path: f.path,
-    custom_filename: card.querySelector('.input-filename')?.value || '',
-    artist: card.querySelector('.input-artist')?.value || '',
-    album: card.querySelector('.input-album')?.value || '',
-    use_default_cover: card.querySelector('.input-cover')?.checked ?? true,
+    custom_filename: row?.querySelector('.input-filename')?.value || '',
+    artist: row?.querySelector('.input-artist')?.value || '',
+    album: row?.querySelector('.input-album')?.value || '',
+    use_default_cover: cover ? cover.classList.contains('on') : (drafts[f.path]?.use_default_cover ?? true),
   };
+}
 
-  // Optimistic UI: switch to processing state immediately
+function toggleCover(idx, btn) {
+  const f = files[idx];
+  const on = !btn.classList.contains('on');
+  btn.classList.toggle('on', on);
+  const d = drafts[f.path] || {
+    custom_filename: fileList.querySelector(`.row[data-index="${idx}"] .input-filename`)?.value || '',
+    artist: fileList.querySelector(`.row[data-index="${idx}"] .input-artist`)?.value || '',
+    album: fileList.querySelector(`.row[data-index="${idx}"] .input-album`)?.value || '',
+  };
+  d.use_default_cover = on;
+  drafts[f.path] = d;
+  f.draft = d;
+}
+
+async function tagFile(idx) {
+  const f = files[idx];
+  if (!f) return;
+  const data = readDraft(idx);
+
   f.status = 'processing';
   f.draft = {
-    custom_filename: data.custom_filename,
-    artist: data.artist,
-    album: data.album,
-    use_default_cover: data.use_default_cover,
+    custom_filename: data.custom_filename, artist: data.artist,
+    album: data.album, use_default_cover: data.use_default_cover,
   };
+  drafts[f.path] = f.draft;
   render();
 
   try {
     const resp = await fetch('/tagger/tag', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(data),
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
     });
     const result = await resp.json();
     if (result.status === 'error') {
@@ -492,8 +428,6 @@ async function tagFile(index) {
       showToast('Tagging failed: ' + result.msg, 'error');
       return;
     }
-
-    // File may have been renamed; drop the stale draft and pull the fresh listing.
     delete drafts[f.path];
     if (result.new_path) delete drafts[result.new_path];
     const name = result.new_path ? result.new_path.split('/').pop() : f.filename;
@@ -506,20 +440,15 @@ async function tagFile(index) {
   }
 }
 
-async function moveFile(index) {
-  const f = files[index];
+async function moveFile(idx) {
+  const f = files[idx];
   if (!f) return;
   try {
     const resp = await fetch('/tagger/move', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({path: f.path}),
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
     });
     const result = await resp.json();
-    if (result.status === 'error') {
-      showToast('Move failed: ' + result.msg, 'error');
-      return;
-    }
+    if (result.status === 'error') { showToast('Move failed: ' + result.msg, 'error'); return; }
     delete drafts[f.path];
     showToast('Moved to library: ' + f.filename, 'success');
     await loadFiles();
@@ -528,33 +457,61 @@ async function moveFile(index) {
   }
 }
 
-async function skipFile(index) {
-  const f = files[index];
+async function skipFile(idx) {
+  const f = files[idx];
   if (!f) return;
   try {
     await fetch('/tagger/skip', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({path: f.path}),
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
     });
     await loadFiles();
   } catch (e) {
-    console.error('Skip failed:', e);
+    console.error('Ignore failed:', e);
   }
 }
 
-async function retagFile(index) {
-  const f = files[index];
+async function retagFile(idx) {
+  const f = files[idx];
   if (!f) return;
   try {
     await fetch('/tagger/reset', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({path: f.path}),
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
     });
     await loadFiles();
   } catch (e) {
     console.error('Re-tag failed:', e);
+  }
+}
+
+// Two-step delete: first click arms (turns red), second click within 3s deletes.
+let deleteTimer;
+function armOrDelete(idx, btn) {
+  if (btn.classList.contains('confirm')) {
+    clearTimeout(deleteTimer);
+    deleteFile(idx);
+    return;
+  }
+  fileList.querySelectorAll('.ibtn.del.confirm').forEach(b => { b.classList.remove('confirm'); b.title = 'Delete'; });
+  btn.classList.add('confirm');
+  btn.title = 'Click again to delete';
+  clearTimeout(deleteTimer);
+  deleteTimer = setTimeout(() => { btn.classList.remove('confirm'); btn.title = 'Delete'; }, 3000);
+}
+
+async function deleteFile(idx) {
+  const f = files[idx];
+  if (!f) return;
+  try {
+    const resp = await fetch('/tagger/delete', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
+    });
+    const result = await resp.json();
+    if (result.status === 'error') { showToast('Delete failed: ' + result.msg, 'error'); return; }
+    delete drafts[f.path];
+    showToast('Deleted: ' + f.filename, 'success');
+    await loadFiles();
+  } catch (e) {
+    showToast('Delete failed: ' + e.message, 'error');
   }
 }
 

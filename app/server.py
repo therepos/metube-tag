@@ -334,6 +334,38 @@ async def api_reset(request):
     return web.json_response({'status': 'ok'})
 
 
+async def api_delete(request):
+    """Delete a file from the download folder, plus any stray same-name thumbnail."""
+    data = await request.json()
+    path = data.get('path')
+    if not path:
+        return web.json_response({'status': 'error', 'msg': 'Missing path'}, status=400)
+    if not _within(path, DOWNLOAD_DIR):
+        return web.json_response({'status': 'error', 'msg': 'Invalid path'}, status=400)
+    if not os.path.isfile(path):
+        return web.json_response({'status': 'error', 'msg': 'File not found'}, status=404)
+
+    try:
+        os.remove(path)
+        file_state.pop(path, None)
+        # Remove a leftover thumbnail sharing the base name (yt-dlp writes <stem>.jpg).
+        directory = os.path.dirname(path)
+        stem = os.path.splitext(os.path.basename(path))[0]
+        for sibling in os.listdir(directory):
+            if is_image_file(sibling) and os.path.splitext(sibling)[0] == stem:
+                try:
+                    os.remove(os.path.join(directory, sibling))
+                except OSError:
+                    pass
+
+        await notify_refresh(request.app)
+        log.info(f"Deleted: {path}")
+        return web.json_response({'status': 'ok'})
+    except Exception as e:
+        log.error(f"Delete failed for {path}: {e}")
+        return web.json_response({'status': 'error', 'msg': str(e)}, status=500)
+
+
 async def websocket_handler(request):
     """WebSocket for real-time refresh nudges."""
     ws = web.WebSocketResponse()
@@ -440,6 +472,7 @@ app.router.add_post('/tagger/tag', api_tag)
 app.router.add_post('/tagger/move', api_move)
 app.router.add_post('/tagger/skip', api_skip)
 app.router.add_post('/tagger/reset', api_reset)
+app.router.add_post('/tagger/delete', api_delete)
 
 # MeTube socket.io proxy (must come before general proxy)
 app.router.add_get('/socket.io/{path:.*}', proxy_metube_ws)
