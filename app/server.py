@@ -1,9 +1,9 @@
 import os
-import json
+import shutil
 import asyncio
 import logging
 from aiohttp import web, ClientSession, WSMsgType
-from watchfiles import awatch, Change
+from watchfiles import awatch
 from metadata import process_metadata
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
@@ -11,119 +11,88 @@ log = logging.getLogger('tagger')
 
 METUBE_URL = os.environ.get('METUBE_URL', 'http://metube:8081')
 DOWNLOAD_DIR = os.environ.get('DOWNLOAD_DIR', '/downloads')
+LIBRARY_DIR = os.environ.get('LIBRARY_DIR', '/music')
 LISTEN_PORT = int(os.environ.get('PORT', '3010'))
 AUDIO_EXTENSIONS = {'.mp3', '.m4a', '.opus', '.ogg', '.flac', '.wav'}
-STABLE_CHECK_INTERVAL = 2  # seconds between size checks
-STABLE_CHECK_COUNT = 3     # file must be same size for this many checks
 
-# In-memory state
-recent_files = []  # list of dicts: {filename, path, status, meta}
-pending_files = set()  # paths being monitored for stability
-pending_renames = set()  # paths currently being renamed by us (suppress delete events)
-MAX_RECENT = 50
+# Per-file session state, keyed by absolute path. The list of files itself is
+# derived on demand from the download folder (see scan_files); this only records
+# what the user has done to a file this session (tagged / skipped) plus the last
+# draft they typed, so it survives refreshes.
+#   path -> {'status': str, 'meta': dict, 'draft': dict}
+file_state = {}
 
 
 def is_audio_file(path):
     return os.path.splitext(path)[1].lower() in AUDIO_EXTENSIONS
 
 
-async def wait_for_stable(app, path):
-    """Wait until a file stops growing, then add it to recent_files."""
-    try:
-        last_size = -1
-        stable_count = 0
+def _is_hidden(rel_path):
+    """True if any path segment is a dotfile/dotdir (e.g. .metube, .part staging)."""
+    return any(part.startswith('.') for part in rel_path.split(os.sep))
 
-        while stable_count < STABLE_CHECK_COUNT:
-            await asyncio.sleep(STABLE_CHECK_INTERVAL)
 
-            if not os.path.isfile(path):
-                log.debug(f"File disappeared while waiting: {path}")
-                pending_files.discard(path)
-                return
+def _within(child, parent):
+    """True if child resolves to parent or somewhere inside it."""
+    parent = os.path.realpath(parent)
+    child = os.path.realpath(child)
+    return child == parent or child.startswith(parent + os.sep)
 
-            current_size = os.path.getsize(path)
-            if current_size == last_size and current_size > 0:
-                stable_count += 1
-            else:
-                stable_count = 0
-            last_size = current_size
 
-        pending_files.discard(path)
-
-        # Skip if already tracked
-        if any(f['path'] == path for f in recent_files):
-            return
-
-        rel = os.path.relpath(path, DOWNLOAD_DIR)
-        entry = {
-            'filename': os.path.basename(path),
-            'rel_path': rel,
-            'path': path,
-            'status': 'new',
-            'size': os.path.getsize(path),
-            'meta': {},
-        }
-        recent_files.insert(0, entry)
-        if len(recent_files) > MAX_RECENT:
-            recent_files.pop()
-        log.info(f"New audio file ready: {rel} ({entry['size']} bytes)")
-
-        # Notify connected websocket clients
-        for ws in app.get('ws_clients', []):
+def scan_files():
+    """List audio files currently in the download folder, newest first,
+    merged with any per-file session state."""
+    items = []
+    if not os.path.isdir(DOWNLOAD_DIR):
+        return items
+    for root, dirs, names in os.walk(DOWNLOAD_DIR):
+        dirs[:] = [d for d in dirs if not d.startswith('.')]
+        for name in names:
+            if name.startswith('.'):
+                continue
+            path = os.path.join(root, name)
+            if not is_audio_file(path):
+                continue
             try:
-                await ws.send_json({'type': 'new_file', 'file': entry})
-            except Exception:
-                pass
+                st = os.stat(path)
+            except OSError:
+                continue
+            rel = os.path.relpath(path, DOWNLOAD_DIR)
+            if _is_hidden(rel):
+                continue
+            state = file_state.get(path, {})
+            items.append({
+                'filename': name,
+                'rel_path': rel,
+                'path': path,
+                'size': st.st_size,
+                'mtime': st.st_mtime,
+                'status': state.get('status', 'new'),
+                'meta': state.get('meta', {}),
+                'draft': state.get('draft', {}),
+            })
+    items.sort(key=lambda x: x['mtime'], reverse=True)
+    return items
 
-    except asyncio.CancelledError:
-        pending_files.discard(path)
-    except Exception as e:
-        pending_files.discard(path)
-        log.error(f"Stability check error for {path}: {e}")
 
-
-async def handle_deleted(app, path):
-    """Drop a deleted file from recent_files and notify clients."""
-    # Don't react to delete events caused by our own renames
-    if path in pending_renames:
-        return
-    pending_files.discard(path)
-
-    for i, f in enumerate(recent_files):
-        if f['path'] == path:
-            recent_files.pop(i)
-            log.info(f"File removed from disk, dropping entry: {path}")
-            for ws in app.get('ws_clients', []):
-                try:
-                    await ws.send_json({'type': 'removed', 'path': path})
-                except Exception:
-                    pass
-            return
+async def notify_refresh(app):
+    """Tell every connected client to re-fetch the file list."""
+    for ws in list(app.get('ws_clients', [])):
+        try:
+            await ws.send_json({'type': 'refresh'})
+        except Exception:
+            pass
 
 
 async def watch_downloads(app):
-    """Background task: watch download folder for new audio files."""
-    log.info(f"Watching {DOWNLOAD_DIR} for new audio files")
+    """Background task: nudge clients to refresh whenever an audio file appears
+    or disappears in the download folder. No stability polling / no delayed push —
+    the client pulls the current listing itself."""
+    log.info(f"Watching {DOWNLOAD_DIR} for audio file changes")
     try:
         async for changes in awatch(DOWNLOAD_DIR, recursive=True):
-            for change_type, path in changes:
-                if not is_audio_file(path):
-                    continue
-
-                if change_type == Change.deleted:
-                    await handle_deleted(app, path)
-                    continue
-
-                if change_type in (Change.added, Change.modified) and os.path.isfile(path):
-                    # Skip if already tracked or already being monitored
-                    if any(f['path'] == path for f in recent_files):
-                        continue
-                    if path in pending_files:
-                        continue
-
-                    pending_files.add(path)
-                    asyncio.create_task(wait_for_stable(app, path))
-
+            if any(is_audio_file(p) for _, p in changes):
+                await notify_refresh(app)
     except asyncio.CancelledError:
         log.info("File watcher stopped")
     except Exception as e:
@@ -131,8 +100,8 @@ async def watch_downloads(app):
 
 
 async def start_watcher(app):
-    app['watcher_task'] = asyncio.create_task(watch_downloads(app))
     app['ws_clients'] = []
+    app['watcher_task'] = asyncio.create_task(watch_downloads(app))
 
 
 async def stop_watcher(app):
@@ -146,44 +115,37 @@ async def stop_watcher(app):
 # --- API routes ---
 
 async def api_files(request):
-    """Return list of tracked files."""
-    return web.json_response(recent_files)
+    """Return the current download-folder listing."""
+    return web.json_response(scan_files())
 
 
 async def api_tag(request):
-    """Apply metadata tags to a file."""
+    """Apply metadata tags (and optional rename) to a file in the download folder."""
     data = await request.json()
     path = data.get('path')
     if not path:
         return web.json_response({'status': 'error', 'msg': 'Missing path'}, status=400)
 
-    # Security check
-    real_path = os.path.realpath(path)
-    if not real_path.startswith(os.path.realpath(DOWNLOAD_DIR)):
+    if not _within(path, DOWNLOAD_DIR):
         return web.json_response({'status': 'error', 'msg': 'Invalid path'}, status=400)
-
     if not os.path.isfile(path):
         return web.json_response({'status': 'error', 'msg': 'File not found'}, status=404)
 
-    # Find entry
-    entry = next((f for f in recent_files if f['path'] == path), None)
-    if entry:
-        entry['status'] = 'processing'
-        # Notify clients
-        for ws in request.app.get('ws_clients', []):
-            try:
-                await ws.send_json({'type': 'status', 'path': path, 'status': 'processing'})
-            except Exception:
-                pass
+    custom_filename = data.get('custom_filename') or None
+    artist = data.get('artist') or None
+    album = data.get('album') or None
+    use_default_cover = data.get('use_default_cover', True)
+    custom_cover_data = data.get('custom_cover_data') or None
 
-    pending_renames.add(path)
+    draft = {
+        'custom_filename': custom_filename or '',
+        'artist': artist or '',
+        'album': album or '',
+        'use_default_cover': use_default_cover,
+    }
+    file_state[path] = {'status': 'processing', 'meta': {}, 'draft': draft}
+
     try:
-        custom_filename = data.get('custom_filename') or None
-        artist = data.get('artist') or None
-        album = data.get('album') or None
-        use_default_cover = data.get('use_default_cover', True)
-        custom_cover_data = data.get('custom_cover_data') or None
-
         new_path = await asyncio.get_running_loop().run_in_executor(
             None,
             lambda: process_metadata(
@@ -196,55 +158,90 @@ async def api_tag(request):
             )
         )
 
-        if entry:
-            entry['status'] = 'tagged'
-            entry['path'] = new_path
-            entry['filename'] = os.path.basename(new_path)
-            entry['rel_path'] = os.path.relpath(new_path, DOWNLOAD_DIR)
-            entry['meta'] = {
-                'custom_filename': custom_filename,
-                'artist': artist,
-                'album': album,
-                'use_default_cover': use_default_cover,
-            }
+        meta = {
+            'custom_filename': custom_filename,
+            'artist': artist,
+            'album': album,
+            'use_default_cover': use_default_cover,
+        }
+        # The file may have been renamed, so re-key the state onto the new path.
+        file_state.pop(path, None)
+        file_state[new_path] = {'status': 'tagged', 'meta': meta, 'draft': draft}
 
-        # Notify clients
-        for ws in request.app.get('ws_clients', []):
-            try:
-                await ws.send_json({
-                    'type': 'status',
-                    'path': path,
-                    'new_path': new_path,
-                    'status': 'tagged',
-                    'entry': entry,
-                })
-            except Exception:
-                pass
-
+        await notify_refresh(request.app)
         log.info(f"Tagged: {path} -> {new_path}")
         return web.json_response({'status': 'ok', 'new_path': new_path})
 
     except Exception as e:
         log.error(f"Tagging failed for {path}: {e}")
-        if entry:
-            entry['status'] = 'error'
+        file_state[path] = {'status': 'error', 'meta': {}, 'draft': draft}
         return web.json_response({'status': 'error', 'msg': str(e)}, status=500)
-    finally:
-        pending_renames.discard(path)
+
+
+async def api_move(request):
+    """Move a file out of the download folder into the music library."""
+    data = await request.json()
+    path = data.get('path')
+    if not path:
+        return web.json_response({'status': 'error', 'msg': 'Missing path'}, status=400)
+
+    if not _within(path, DOWNLOAD_DIR):
+        return web.json_response({'status': 'error', 'msg': 'Invalid path'}, status=400)
+    if not os.path.isfile(path):
+        return web.json_response({'status': 'error', 'msg': 'File not found'}, status=404)
+
+    # Optional destination subfolder within the library (empty = library root).
+    subdir = (data.get('subdir') or '').strip().strip('/')
+    target_dir = os.path.join(LIBRARY_DIR, subdir) if subdir else LIBRARY_DIR
+    if not _within(target_dir, LIBRARY_DIR):
+        return web.json_response({'status': 'error', 'msg': 'Invalid destination'}, status=400)
+    # Refuse to "move" back into the staging folder — that's a no-op that would
+    # just re-list the file.
+    if _within(target_dir, DOWNLOAD_DIR):
+        return web.json_response({'status': 'error', 'msg': 'Destination is inside downloads'}, status=400)
+
+    try:
+        os.makedirs(target_dir, exist_ok=True)
+        name = os.path.basename(path)
+        stem, ext = os.path.splitext(name)
+        dest = os.path.join(target_dir, name)
+        counter = 1
+        while os.path.exists(dest):
+            dest = os.path.join(target_dir, f"{stem} ({counter}){ext}")
+            counter += 1
+
+        await asyncio.get_running_loop().run_in_executor(None, lambda: shutil.move(path, dest))
+        file_state.pop(path, None)
+
+        await notify_refresh(request.app)
+        log.info(f"Moved to library: {path} -> {dest}")
+        return web.json_response({'status': 'ok', 'dest': dest})
+
+    except Exception as e:
+        log.error(f"Move failed for {path}: {e}")
+        return web.json_response({'status': 'error', 'msg': str(e)}, status=500)
 
 
 async def api_skip(request):
-    """Mark a file as skipped."""
+    """Mark a file as skipped (kept in the list, but flagged as handled)."""
     data = await request.json()
     path = data.get('path')
-    entry = next((f for f in recent_files if f['path'] == path), None)
-    if entry:
-        entry['status'] = 'skipped'
+    if path and _within(path, DOWNLOAD_DIR):
+        prev = file_state.get(path, {})
+        file_state[path] = {'status': 'skipped', 'meta': prev.get('meta', {}), 'draft': prev.get('draft', {})}
+    return web.json_response({'status': 'ok'})
+
+
+async def api_reset(request):
+    """Clear session state for a file so it shows up as 'new' / editable again."""
+    data = await request.json()
+    path = data.get('path')
+    file_state.pop(path, None)
     return web.json_response({'status': 'ok'})
 
 
 async def websocket_handler(request):
-    """WebSocket for real-time updates."""
+    """WebSocket for real-time refresh nudges."""
     ws = web.WebSocketResponse()
     await ws.prepare(request)
     request.app['ws_clients'].append(ws)
@@ -346,7 +343,9 @@ app.router.add_get('/', index)
 app.router.add_get('/tagger/ws', websocket_handler)
 app.router.add_get('/tagger/files', api_files)
 app.router.add_post('/tagger/tag', api_tag)
+app.router.add_post('/tagger/move', api_move)
 app.router.add_post('/tagger/skip', api_skip)
+app.router.add_post('/tagger/reset', api_reset)
 
 # MeTube socket.io proxy (must come before general proxy)
 app.router.add_get('/socket.io/{path:.*}', proxy_metube_ws)
@@ -361,4 +360,5 @@ app.on_cleanup.append(stop_watcher)
 
 if __name__ == '__main__':
     log.info(f"Starting tagger on port {LISTEN_PORT}, proxying MeTube at {METUBE_URL}")
+    log.info(f"Download folder: {DOWNLOAD_DIR}  |  Library root: {LIBRARY_DIR}")
     web.run_app(app, host='0.0.0.0', port=LISTEN_PORT)

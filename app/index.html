@@ -159,6 +159,15 @@
     .btn-tag:hover { background: #2563eb; }
     .btn-skip { color: #888; }
     .btn-retag { font-size: 11px; color: #888; padding: 3px 10px; }
+    .btn-move { background: #059669; color: #fff; border: none; }
+    .btn-move:hover { background: #047857; }
+    .btn-move-sm { font-size: 11px; padding: 3px 10px; background: #059669; color: #fff; border: none; }
+    .btn-move-sm:hover { background: #047857; }
+
+    .drawer-actions { display: flex; align-items: center; gap: 6px; }
+    .btn-refresh { font-size: 12px; color: #666; padding: 4px 10px; }
+    .btn-refresh:hover { color: #222; }
+    .done-actions { display: flex; align-items: center; gap: 6px; }
 
     .done-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
     .done-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -208,6 +217,9 @@
       .done-item { border-color: #333; }
       .btn { background: #333; border-color: #444; color: #ccc; }
       .btn-tag { background: #3b82f6; color: #fff; border: none; }
+      .btn-move, .btn-move-sm { background: #059669; color: #fff; border: none; }
+      .btn-refresh { background: #333; color: #aaa; }
+      .btn-refresh:hover { color: #eee; }
       .meta-info { color: #666; }
     }
 
@@ -239,10 +251,13 @@
   <div class="drawer-handle"></div>
   <div class="drawer-header">
     <h2>Audio tagger <span class="dot" id="drawer-dot"></span></h2>
-    <button class="drawer-close" onclick="toggleDrawer()">&times;</button>
+    <div class="drawer-actions">
+      <button class="btn btn-refresh" id="refresh-btn" onclick="loadFiles()" title="Rescan downloads">&#8635; Refresh</button>
+      <button class="drawer-close" onclick="toggleDrawer()">&times;</button>
+    </div>
   </div>
   <div class="drawer-body" id="file-list">
-    <div class="empty-state">Waiting for new audio downloads...</div>
+    <div class="empty-state">No audio files in downloads.</div>
   </div>
 </div>
 
@@ -260,11 +275,17 @@ let files = [];
 let drawerOpen = false;
 let ws;
 
+// Client-side drafts keyed by file path, so typed-but-not-applied edits survive
+// list refreshes (the file list is now re-fetched from disk on every change).
+const drafts = {};
+
 function toggleDrawer() {
   drawerOpen = !drawerOpen;
   drawer.classList.toggle('open', drawerOpen);
   drawerOverlay.classList.toggle('open', drawerOpen);
   fab.style.display = drawerOpen ? 'none' : 'flex';
+  // Always show the current folder contents when opening.
+  if (drawerOpen) loadFiles();
 }
 
 function updateBadge() {
@@ -287,31 +308,9 @@ function connectWS() {
   };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    if (msg.type === 'new_file') {
-      const exists = files.find(f => f.path === msg.file.path);
-      if (!exists) {
-        files.unshift(msg.file);
-        render();
-        // Auto-open drawer when new file arrives
-        if (!drawerOpen) {
-          toggleDrawer();
-        }
-      }
-    } else if (msg.type === 'status') {
-      // Match on either the original path or the new path (in case local optimistic update already moved it)
-      const f = files.find(f => f.path === msg.path || (msg.new_path && f.path === msg.new_path));
-      if (f) {
-        f.status = msg.status;
-        if (msg.new_path) f.path = msg.new_path;
-        if (msg.entry) Object.assign(f, msg.entry);
-        render();
-      }
-    } else if (msg.type === 'removed') {
-      const idx = files.findIndex(f => f.path === msg.path);
-      if (idx !== -1) {
-        files.splice(idx, 1);
-        render();
-      }
+    // The server just tells us "something changed" — we pull the fresh listing.
+    if (msg.type === 'refresh') {
+      loadFiles();
     }
   };
 }
@@ -319,7 +318,12 @@ function connectWS() {
 async function loadFiles() {
   try {
     const resp = await fetch('/tagger/files');
-    files = await resp.json();
+    const fresh = await resp.json();
+    // Prefer a live client draft over whatever the server echoed back.
+    for (const f of fresh) {
+      if (drafts[f.path]) f.draft = drafts[f.path];
+    }
+    files = fresh;
     render();
   } catch (e) {
     console.error('Failed to load files:', e);
@@ -341,7 +345,7 @@ function render() {
   updateBadge();
 
   if (files.length === 0) {
-    fileList.innerHTML = '<div class="empty-state">Waiting for new audio downloads...</div>';
+    fileList.innerHTML = '<div class="empty-state">No audio files in downloads.</div>';
     return;
   }
 
@@ -378,6 +382,7 @@ function render() {
         </div>
         <div class="actions-row">
           <button class="btn btn-skip" data-action="skip" data-index="${i}" ${disabled}>Skip</button>
+          <button class="btn btn-move" data-action="move" data-index="${i}" ${disabled}>Move to library</button>
           <button class="btn btn-tag" data-action="tag" data-index="${i}" ${disabled}>
             ${f.status === 'processing' ? 'Applying...' : 'Apply tags'}
           </button>
@@ -403,13 +408,16 @@ function render() {
               ${metaStr ? `<div class="meta-info">${metaStr}</div>` : ''}
             </div>
           </div>
-          ${f.status === 'tagged' ? `<button class="btn btn-retag" data-action="retag" data-index="${i}">Re-tag</button>` : ''}
+          <div class="done-actions">
+            ${f.status === 'tagged' ? `<button class="btn btn-retag" data-action="retag" data-index="${i}">Re-tag</button>` : ''}
+            <button class="btn btn-move-sm" data-action="move" data-index="${i}">Move</button>
+          </div>
         </div>`;
     }
   }
 
   if (!html) {
-    html = '<div class="empty-state">Waiting for new audio downloads...</div>';
+    html = '<div class="empty-state">No audio files in downloads.</div>';
   }
 
   fileList.innerHTML = html;
@@ -422,21 +430,25 @@ function render() {
       if (action === 'tag') tagFile(idx);
       else if (action === 'skip') skipFile(idx);
       else if (action === 'retag') retagFile(idx);
+      else if (action === 'move') moveFile(idx);
     });
   });
 
-  // Persist input edits into the draft so they survive re-renders
+  // Persist input edits into the draft (both on the file and in the drafts map)
+  // so they survive re-renders and disk-triggered refreshes.
   fileList.querySelectorAll('.file-card').forEach(card => {
     const idx = parseInt(card.dataset.index, 10);
     const f = files[idx];
     if (!f) return;
     const sync = () => {
-      f.draft = {
+      const draft = {
         custom_filename: card.querySelector('.input-filename')?.value || '',
         artist: card.querySelector('.input-artist')?.value || '',
         album: card.querySelector('.input-album')?.value || '',
         use_default_cover: card.querySelector('.input-cover')?.checked ?? true,
       };
+      f.draft = draft;
+      drafts[f.path] = draft;
     };
     card.querySelectorAll('input').forEach(inp => inp.addEventListener('input', sync));
     card.querySelectorAll('input[type="checkbox"]').forEach(inp => inp.addEventListener('change', sync));
@@ -481,25 +493,38 @@ async function tagFile(index) {
       return;
     }
 
-    // Update local state immediately (don't rely solely on WebSocket)
-    f.status = 'tagged';
-    if (result.new_path) {
-      f.path = result.new_path;
-      const parts = result.new_path.split('/');
-      f.filename = parts[parts.length - 1];
-    }
-    f.meta = {
-      custom_filename: data.custom_filename,
-      artist: data.artist,
-      album: data.album,
-      use_default_cover: data.use_default_cover,
-    };
-    render();
-    showToast('Tags applied: ' + f.filename, 'success');
+    // File may have been renamed; drop the stale draft and pull the fresh listing.
+    delete drafts[f.path];
+    if (result.new_path) delete drafts[result.new_path];
+    const name = result.new_path ? result.new_path.split('/').pop() : f.filename;
+    showToast('Tags applied: ' + name, 'success');
+    await loadFiles();
   } catch (e) {
     f.status = 'error';
     render();
     showToast('Tagging failed: ' + e.message, 'error');
+  }
+}
+
+async function moveFile(index) {
+  const f = files[index];
+  if (!f) return;
+  try {
+    const resp = await fetch('/tagger/move', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({path: f.path}),
+    });
+    const result = await resp.json();
+    if (result.status === 'error') {
+      showToast('Move failed: ' + result.msg, 'error');
+      return;
+    }
+    delete drafts[f.path];
+    showToast('Moved to library: ' + f.filename, 'success');
+    await loadFiles();
+  } catch (e) {
+    showToast('Move failed: ' + e.message, 'error');
   }
 }
 
@@ -512,18 +537,24 @@ async function skipFile(index) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({path: f.path}),
     });
-    f.status = 'skipped';
-    render();
+    await loadFiles();
   } catch (e) {
     console.error('Skip failed:', e);
   }
 }
 
-function retagFile(index) {
+async function retagFile(index) {
   const f = files[index];
-  if (f) {
-    f.status = 'new';
-    render();
+  if (!f) return;
+  try {
+    await fetch('/tagger/reset', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({path: f.path}),
+    });
+    await loadFiles();
+  } catch (e) {
+    console.error('Re-tag failed:', e);
   }
 }
 
