@@ -269,13 +269,19 @@ async function loadFiles() {
 
 function stemOf(name) { return name.replace(/\.[^./]+$/, ''); }
 
-// The draft shown in the edit form: what the user typed, or else the tags
-// already on the file, so re-editing never starts from blank fields.
+// The draft shown in the edit form: what the user typed, else the server's
+// auto-filled guess (title/artist/album looked up from the filename), else the
+// tags already on the file — so the form never starts from blank fields.
 function draftFor(f) {
   if (drafts[f.path]) return drafts[f.path];
   if (f.draft && Object.keys(f.draft).length) return f.draft;
   const t = f.tags || {};
-  return { custom_filename: '', artist: t.artist || '', album: t.album || '' };
+  const s = f.suggest || {};
+  return {
+    custom_filename: s.title || '',
+    artist: s.artist || t.artist || '',
+    album: s.album || t.album || '',
+  };
 }
 
 function coverOn(f) {

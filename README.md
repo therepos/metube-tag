@@ -9,6 +9,7 @@ Deploy via docker compose.
 │   ├── server.py               # Proxy + tagger API + file watcher
 │   ├── index.html              # Unified wrapper UI
 │   ├── metadata.py             # Audio metadata processor
+│   ├── lookup.py               # Auto-fills title/artist/album (iTunes Search)
 │   └── default_cover.png       # Default cover art
 ├── static/
 │   └── img/

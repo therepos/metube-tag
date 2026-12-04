@@ -6,6 +6,7 @@ import logging
 from aiohttp import web, ClientSession, WSMsgType
 from watchfiles import awatch
 from metadata import process_metadata, read_existing_tags
+import lookup
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('tagger')
@@ -34,6 +35,12 @@ SWEEP_INTERVAL_SECS = 60
 # draft they typed, so it survives refreshes.
 #   path -> {'status': str, 'meta': dict, 'draft': dict}
 file_state = {}
+
+# Auto-filled title/artist/album per file path (see lookup.py), filled in the
+# background so the edit form starts pre-populated instead of blank.
+#   path -> {'title', 'artist', 'album', 'source'}
+suggestions = {}
+_lookup_pending = set()
 
 
 def is_audio_file(path):
@@ -127,6 +134,7 @@ def scan_files():
                 'draft': state.get('draft', {}),
                 # Tags actually on the file, so the edit form can prefill them.
                 'tags': {k: existing[k] or '' for k in ('title', 'artist', 'album')},
+                'suggest': suggestions.get(path),
             })
     items.sort(key=lambda x: x['mtime'], reverse=True)
     return items
@@ -196,10 +204,12 @@ async def start_watcher(app):
     sweep_orphan_thumbnails()
     app['watcher_task'] = asyncio.create_task(watch_downloads(app))
     app['sweep_task'] = asyncio.create_task(sweep_loop(app))
+    app['lookup_queue'] = asyncio.Queue()
+    app['lookup_task'] = asyncio.create_task(lookup_worker(app))
 
 
 async def stop_watcher(app):
-    for key in ('watcher_task', 'sweep_task'):
+    for key in ('watcher_task', 'sweep_task', 'lookup_task'):
         task = app.get(key)
         if task:
             task.cancel()
@@ -211,9 +221,42 @@ async def stop_watcher(app):
 
 # --- API routes ---
 
+def queue_lookups(app, items):
+    """Queue a background title/artist/album lookup for files that don't have one."""
+    queue = app.get('lookup_queue')
+    if queue is None:
+        return
+    for item in items:
+        path = item['path']
+        if path in suggestions or path in _lookup_pending:
+            continue
+        _lookup_pending.add(path)
+        queue.put_nowait((path, item['tags']))
+
+
+async def lookup_worker(app):
+    """Background task: resolve queued lookups one at a time, then refresh clients."""
+    queue = app['lookup_queue']
+    try:
+        while True:
+            path, tags = await queue.get()
+            try:
+                if os.path.isfile(path) and path not in suggestions:
+                    suggestions[path] = await lookup.suggest(path, tags)
+                    await notify_refresh(app)
+            except Exception as e:
+                log.warning(f"Lookup error for {path}: {e}")
+            finally:
+                _lookup_pending.discard(path)
+    except asyncio.CancelledError:
+        pass
+
+
 async def api_files(request):
     """Return the current download-folder listing."""
-    return web.json_response(scan_files())
+    items = scan_files()
+    queue_lookups(request.app, items)
+    return web.json_response(items)
 
 
 async def api_tag(request):
@@ -264,6 +307,15 @@ async def api_tag(request):
         # The file may have been renamed, so re-key the state onto the new path.
         file_state.pop(path, None)
         file_state[new_path] = {'status': 'tagged', 'meta': meta, 'draft': draft}
+        # Re-editing should start from what's now on the file, not a fresh guess.
+        suggestions.pop(path, None)
+        written = read_existing_tags(new_path)
+        suggestions[new_path] = {
+            'title': os.path.splitext(os.path.basename(new_path))[0] if custom_filename else (written['title'] or ''),
+            'artist': written['artist'] or '',
+            'album': written['album'] or '',
+            'source': 'tagged',
+        }
 
         await notify_refresh(request.app)
         log.info(f"Tagged: {path} -> {new_path}")
@@ -309,6 +361,7 @@ async def api_move(request):
 
         await asyncio.get_running_loop().run_in_executor(None, lambda: shutil.move(path, dest))
         file_state.pop(path, None)
+        suggestions.pop(path, None)
 
         await notify_refresh(request.app)
         log.info(f"Moved to library: {path} -> {dest}")
@@ -351,6 +404,7 @@ async def api_delete(request):
     try:
         os.remove(path)
         file_state.pop(path, None)
+        suggestions.pop(path, None)
         # Remove a leftover thumbnail sharing the base name (yt-dlp writes <stem>.jpg).
         directory = os.path.dirname(path)
         stem = os.path.splitext(os.path.basename(path))[0]
