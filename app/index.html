@@ -86,6 +86,8 @@
     .fld:focus { outline: 2px solid #3b82f6; outline-offset: -1px; border-color: transparent; }
     .fld:disabled { opacity: .55; }
 
+    .chipwrap { justify-self: start; display: flex; flex-direction: column; gap: 3px; }
+    .chipwrap .src { font-size: 10px; color: #94a3b8; white-space: nowrap; }
     .acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
     .ibtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #6b7280; cursor: pointer; transition: background .12s, color .12s; }
     .ibtn svg { width: 18px; height: 18px; }
@@ -153,7 +155,7 @@
       .drawer { max-height: 88vh; }
       .cols { display: none; }
       .row, .drow { grid-template-columns: 1fr 1fr; }
-      .row .chip, .drow .chip { grid-column: 1 / -1; }
+      .row .chipwrap, .drow .chip { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 8px; }
       .row .input-filename, .drow .name { grid-column: 1 / -1; }
       .acts { grid-column: 1 / -1; justify-content: flex-start; }
     }
@@ -284,6 +286,18 @@ function draftFor(f) {
   };
 }
 
+// Where the prefilled values came from, shown under the status chip.
+const SRC_LABEL = {
+  acoustid: 'Auto · fingerprint', itunes: 'Auto · iTunes', musicbrainz: 'Auto · MusicBrainz',
+  qwen: 'Auto · from filename (AI)', filename: 'Auto · from filename', cover: 'Auto · cover',
+  tagged: 'Current tags',
+};
+function srcNote(f) {
+  if (drafts[f.path] || (f.draft && Object.keys(f.draft).length)) return '';
+  const label = f.suggest ? SRC_LABEL[f.suggest.source] : 'Looking up…';
+  return label ? `<span class="src">${esc(label)}</span>` : '';
+}
+
 function coverOn(f) {
   const d = drafts[f.path] || f.draft || {};
   return d.use_default_cover !== false;
@@ -325,7 +339,7 @@ function render() {
 
     html += `
       <div class="row" data-index="${i}">
-        <span class="chip ${chip[0]}">${chip[1]}</span>
+        <span class="chipwrap"><span class="chip ${chip[0]}">${chip[1]}</span>${srcNote(f)}</span>
         <input type="text" class="fld input-filename" placeholder="${escAttr(stemOf(f.filename))}" value="${escAttr(draft.custom_filename ?? '')}" ${dis} aria-label="Filename" />
         <input type="text" class="fld input-artist" placeholder="Artist" value="${escAttr(draft.artist ?? '')}" ${dis} aria-label="Artist" />
         <input type="text" class="fld input-album" placeholder="Album" value="${escAttr(draft.album ?? '')}" ${dis} aria-label="Album" />

@@ -29,10 +29,20 @@ services:
       - ENSURE_NDIGNORE=true
       # Remove leftover yt-dlp thumbnails with no matching audio (orphaned covers).
       - CLEAN_ORPHAN_THUMBS=true
-      # Auto-fill title/artist/album from the download name via the iTunes Search API.
+      # Auto-fill title/artist/album. Order: audio fingerprint (AcoustID) -> iTunes
+      # -> local LLM filename split -> MusicBrainz -> "Artist - Title" filename split.
       - AUTO_LOOKUP=true
       # iTunes storefront(s) to search, in order (e.g. us,sg,tw).
       - LOOKUP_COUNTRIES=us
+      # Free key from https://acoustid.org/new-application (blank = skip fingerprinting).
+      - ACOUSTID_KEY=
+      - MUSICBRAINZ=true
+      # Optional local llama.cpp server (OpenAI-compatible) used only to split messy
+      # filenames; blank = skip. It can only copy names that are in the filename.
+      - LLM_URL=
+      - LLM_API_KEY=
+      - LLM_MODEL=
+      - LLM_TIMEOUT=20
     volumes:
       - /mnt/sec/media/music:/music
     depends_on:
