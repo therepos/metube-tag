@@ -5,7 +5,7 @@ import asyncio
 import logging
 from aiohttp import web, ClientSession, WSMsgType
 from watchfiles import awatch
-from metadata import process_metadata
+from metadata import process_metadata, read_existing_tags
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('tagger')
@@ -115,6 +115,7 @@ def scan_files():
             if _is_hidden(rel):
                 continue
             state = file_state.get(path, {})
+            existing = read_existing_tags(path)
             items.append({
                 'filename': name,
                 'rel_path': rel,
@@ -124,6 +125,8 @@ def scan_files():
                 'status': state.get('status', 'new'),
                 'meta': state.get('meta', {}),
                 'draft': state.get('draft', {}),
+                # Tags actually on the file, so the edit form can prefill them.
+                'tags': {k: existing[k] or '' for k in ('title', 'artist', 'album')},
             })
     items.sort(key=lambda x: x['mtime'], reverse=True)
     return items

@@ -269,6 +269,15 @@ async function loadFiles() {
 
 function stemOf(name) { return name.replace(/\.[^./]+$/, ''); }
 
+// The draft shown in the edit form: what the user typed, or else the tags
+// already on the file, so re-editing never starts from blank fields.
+function draftFor(f) {
+  if (drafts[f.path]) return drafts[f.path];
+  if (f.draft && Object.keys(f.draft).length) return f.draft;
+  const t = f.tags || {};
+  return { custom_filename: '', artist: t.artist || '', album: t.album || '' };
+}
+
 function coverOn(f) {
   const d = drafts[f.path] || f.draft || {};
   return d.use_default_cover !== false;
@@ -297,7 +306,7 @@ function render() {
       : f.status === 'processing' ? ['chip-processing', 'Working']
       : ['chip-error', 'Error'];
     const dis = f.status === 'processing' ? 'disabled' : '';
-    const draft = drafts[f.path] || f.draft || {};
+    const draft = draftFor(f);
 
     const actions = f.status === 'processing'
       ? `<span class="ibtn" title="Applying…"><span class="spin"></span></span>`
@@ -323,8 +332,9 @@ function render() {
     for (const {f, i} of done) {
       const chip = f.status === 'tagged' ? ['chip-tagged', 'Tagged'] : ['chip-skipped', 'Skipped'];
       const meta = f.meta || {};
-      const artist = meta.artist || '';
-      const album = meta.album || '';
+      const tags = f.tags || {};
+      const artist = tags.artist || meta.artist || '';
+      const album = tags.album || meta.album || '';
       html += `
         <div class="drow" data-index="${i}">
           <span class="chip ${chip[0]}">${chip[1]}</span>
