@@ -512,7 +512,7 @@ async function autoFill(idx, btn) {
     };
     f.suggest = s;
     render();
-    showToast(`Auto-filled from ${(SRC_LABEL[s.source] || s.source).replace('Auto · ', '')}`);
+    showToast(`Auto-filled (${(SRC_LABEL[s.source] || s.source).replace('Auto · ', '')})`);
   } catch (e) {
     console.error('Auto-fill failed:', e);
     showToast('Auto-fill failed', 'error');

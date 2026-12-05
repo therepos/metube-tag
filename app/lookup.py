@@ -558,6 +558,19 @@ async def llm_extract(session, stem, tags):
     return verify_extraction(json.loads(m.group(0)), stem, tags)
 
 
+def _balance(s):
+    """Drop brackets left empty or unmatched, keeping "Song (XYZ Remix)" intact."""
+    s = re.sub(r'\(\s*\)|\[\s*\]|（\s*）|【\s*】', ' ', s)
+    for o, c in (('(', ')'), ('[', ']'), ('（', '）'), ('【', '】')):
+        while s.count(o) > s.count(c) and s.rstrip().endswith(o):
+            s = s.rstrip()[:-1]
+        if s.count(o) > s.count(c):
+            s = s.rstrip() + c
+        while s.count(c) > s.count(o) and s.lstrip().startswith(c):
+            s = s.lstrip()[1:]
+    return re.sub(r'\s+', ' ', s).strip()
+
+
 def verify_extraction(raw, stem, tags):
     """Keep only names that literally appear in the filename/tags."""
     hints = _hint_text(stem, tags)
@@ -565,7 +578,7 @@ def verify_extraction(raw, stem, tags):
     for key in ('title', 'artist', 'original_artist'):
         val = str(raw.get(key) or '').strip()
         if key == 'title':
-            val = COVER_WORDS_RE.sub(' ', val).strip(' -–—|()[]（）【】')
+            val = _balance(COVER_WORDS_RE.sub(' ', val).strip(' -–—|'))
         if val and _contains(hints, val):
             out[key] = val
         elif val:
