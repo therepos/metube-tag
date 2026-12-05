@@ -68,6 +68,7 @@ OPEN, CLOSE = r'\(\[\{【〔（「『《', r'\)\]\}】〕）」』》'
 BRACKETS_RE = re.compile(f'[{OPEN}][^{CLOSE}]*[{CLOSE}]')
 # East-Asian titles usually put the song name in these brackets: 周杰倫【開不了口】.
 TITLE_BR_RE = re.compile(r'[【《「『〔]([^】》」』〕]+)[】》」』〕]')
+VERSION_RE = re.compile(r'\b(piano|instrumental|karaoke|music box|lullaby|cover|remix|live|acoustic|orchestral?|guitar|8-bit|sped up|slowed|nightcore)\b|伴奏|钢琴|鋼琴|纯音乐|純音樂|翻唱')
 FEAT_RE = re.compile(r'\s+(feat\.?|ft\.?|featuring)\s+.*$', re.I)
 DASH_RE = re.compile(r'\s*[-–—|~]+\s*')
 SPLIT_RE = re.compile(r'\s+[-–—|]\s+|[-–—]\s+')
@@ -137,19 +138,56 @@ def _split(stem):
     return [p.strip() for p in SPLIT_RE.split(clean(stem)) if p.strip()]
 
 
+def _cjk_tokens(s):
+    """Only the words that contain CJK: "上海 一九四三 Shanghai 1943" -> "上海 一九四三"."""
+    return ' '.join(t for t in (s or '').split() if CJK_RE.search(t))
+
+
 def _bracket_title(stem):
     """Song name from 【...】/《...》-style brackets, preferring the original script
     when the brackets hold both ("開不了口 I Find It Hard To Say" -> "開不了口")."""
     for m in TITLE_BR_RE.finditer(stem):
         c = clean(m.group(1))
-        if not c:
-            continue
-        if CJK_RE.search(c):
-            cjk = re.sub(r'\s+', ' ', re.sub(r'[A-Za-z0-9\'’.,&!?]+', ' ', c)).strip()
-            if cjk:
-                return cjk
-        return c
+        if c:
+            return _cjk_tokens(c) or c
     return ''
+
+
+def _segments(stem):
+    """Pieces of the filename that each name one thing (artist part, title part)."""
+    segs = [clean(m.group(0)[1:-1]) for m in BRACKETS_RE.finditer(stem)]
+    segs += _split(stem) + [clean(stem)]
+    return [x for x in segs if x]
+
+
+def localize(hit, stem):
+    """Use the filename's own (e.g. Chinese) spelling of the title and artist.
+    The database may return "Shanghai 1943 / Jay Chou" or Simplified 开不了口
+    while the filename says 上海 一九四三 / 周杰倫 / 開不了口. A name is only swapped
+    for words that sit right next to it in the filename, so nothing is invented."""
+    if not CJK_RE.search(stem):
+        return hit
+    segs = _segments(stem)
+    out = dict(hit)
+    for key in ('title', 'artist'):
+        val = clean(out.get(key) or '') if key == 'title' else (out.get(key) or '')
+        if not val:
+            continue
+        if CJK_RE.search(val) and re.search(r'[A-Za-z]', val):
+            out[key] = _cjk_tokens(val)  # "周杰倫 Jay Chou" -> "周杰倫"
+            continue
+        for seg in segs:
+            cjk = _cjk_tokens(seg)
+            if not cjk:
+                continue
+            if _norm(cjk).replace(' ', '') == _norm(val).replace(' ', ''):
+                out[key] = cjk  # same name, filename's spelling (Traditional vs Simplified)
+                break
+            latin = [u for u in _units(seg) if not CJK_RE.search(u)]
+            if not CJK_RE.search(val) and latin and sorted(latin) == sorted(_units(val)):
+                out[key] = cjk  # the segment is exactly "<Chinese name> <this English name>"
+                break
+    return out
 
 
 def _queries(stem, tags):
@@ -183,7 +221,9 @@ def pick(results, stem, tags):
     hint_units = set(_units(_hint_text(stem, tags)))
     # An "X - Y" filename or an artist tag names the artist; then a result by
     # someone else (a same-titled song by another artist) is never taken.
-    has_artist_hint = len(_split(stem)) >= 2 or bool(tags.get('artist'))
+    has_artist_hint = (len(_split(stem)) >= 2 or bool(tags.get('artist'))
+                       or bool(_bracket_title(stem) and clean(stem)))  # 周杰倫【開不了口】
+    hint_text = _norm(_hint_text(stem, tags))
     best, best_score = None, 0.0
     for rank, r in enumerate(results):
         if r.get('kind') not in (None, 'song'):
@@ -192,6 +232,11 @@ def pick(results, stem, tags):
         artist_cov = _coverage(r.get('artistName', ''), hint_units)
         if title_cov < 0.6:
             continue
+        # A different version (piano, karaoke, live, remix...) the filename doesn't ask for.
+        extra = ' '.join(BRACKETS_RE.findall(r.get('trackName', ''))) + ' ' + \
+            ' '.join(SPLIT_RE.split(r.get('trackName', ''))[1:])
+        if any(_norm(m.group(0)) not in hint_text for m in VERSION_RE.finditer(extra.lower())):
+            continue
         if artist_cov < 0.5 and (has_artist_hint or not (title_cov == 1.0 and rank < 3)):
             continue
         score = 2 * title_cov + 1.5 * artist_cov
@@ -199,7 +244,7 @@ def pick(results, stem, tags):
         coll_artist = r.get('collectionArtistName')
         if coll_artist and coll_artist != r.get('artistName'):
             score -= 0.6  # compilation / soundtrack
-        if re.search(r'karaoke|tribute|instrumental|cover|made famous|in the style', name):
+        if re.search(r'karaoke|tribute|instrumental|cover|made famous|in the style|piano|lullaby|music box', name):
             score -= 1.5
         if SUFFIX_RE.search(name):
             score -= 0.2  # prefer the album over the single when both exist
@@ -254,7 +299,8 @@ async def _itunes_all(session, queries):
 
 
 async def itunes_lookup(session, stem, tags, queries=None):
-    results = []
+    results, fallback = [], None
+    want_cjk = bool(CJK_RE.search(stem))
     for country in COUNTRIES:
         for q in queries or _queries(stem, tags):
             try:
@@ -262,10 +308,17 @@ async def itunes_lookup(session, stem, tags, queries=None):
             except Exception as e:
                 log.warning(f'iTunes search failed for {q!r}: {e}')
                 continue
-            hit = pick(results, stem, tags)
-            if hit:
-                return _result(hit, 'itunes')
-    return None
+            cjk_results = [r for r in results if CJK_RE.search(r.get('trackName', '') + r.get('artistName', ''))]
+            hit = (want_cjk and pick(cjk_results, stem, tags)) or pick(results, stem, tags)
+            if not hit:
+                continue
+            # For a Chinese/Japanese/Korean filename keep looking for a result in
+            # that script (other queries / storefronts) before settling for English.
+            if want_cjk and not CJK_RE.search(hit.get('trackName', '') + hit.get('artistName', '')):
+                fallback = fallback or hit
+                continue
+            return _result(hit, 'itunes')
+    return _result(fallback, 'itunes') if fallback else None
 
 
 # --- AcoustID (audio fingerprint) -------------------------------------------
@@ -546,6 +599,11 @@ async def suggest(filepath, tags):
             try:
                 hit = await acoustid_lookup(session, filepath, stem, tags)
                 if hit:
+                    # MusicBrainz often lists a hits compilation first; iTunes usually
+                    # has the original album, so use its album when it has this song.
+                    alt = await itunes_lookup(session, stem, tags, [f"{hit['artist']} {clean(hit['title'])}"])
+                    if alt and alt['album'] and _norm(localize(alt, stem)['title']) == _norm(localize(hit, stem)['title']):
+                        hit = {**hit, 'album': alt['album']}
                     return _log(stem, hit)
             except Exception as e:
                 log.warning(f'AcoustID failed for {stem!r}: {e}')
@@ -578,5 +636,9 @@ async def suggest(filepath, tags):
 
 
 def _log(stem, hit):
+    try:
+        hit = localize(hit, stem)
+    except Exception as e:  # never lose a result over spelling
+        log.warning(f'Localize failed for {stem!r}: {e}')
     log.info(f"Lookup {stem!r} -> [{hit['source']}] {hit['artist']} / {hit['title']} / {hit['album']}")
     return hit
