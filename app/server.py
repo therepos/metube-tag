@@ -392,6 +392,19 @@ async def api_skip(request):
     return web.json_response({'status': 'ok'})
 
 
+async def api_lookup(request):
+    """Run a fresh title/artist/album lookup for one file (the Auto-fill button)."""
+    data = await request.json()
+    path = data.get('path')
+    if not path or not _within(path, DOWNLOAD_DIR) or not os.path.isfile(path):
+        return web.json_response({'error': 'File not found'}, status=404)
+    existing = read_existing_tags(path)
+    tags = {k: existing[k] or '' for k in ('title', 'artist', 'album')}
+    result = await lookup.suggest(path, tags)
+    suggestions[path] = result
+    return web.json_response(result)
+
+
 async def api_reset(request):
     """Clear session state for a file so it shows up as 'new' / editable again."""
     data = await request.json()
@@ -539,6 +552,7 @@ app.router.add_post('/tagger/tag', api_tag)
 app.router.add_post('/tagger/move', api_move)
 app.router.add_post('/tagger/skip', api_skip)
 app.router.add_post('/tagger/reset', api_reset)
+app.router.add_post('/tagger/lookup', api_lookup)
 app.router.add_post('/tagger/delete', api_delete)
 
 # MeTube socket.io proxy (must come before general proxy)
