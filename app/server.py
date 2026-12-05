@@ -568,7 +568,9 @@ async def proxy_metube_ws(request):
 async def index(request):
     """Serve the unified wrapper page."""
     html_path = os.path.join(os.path.dirname(__file__), 'index.html')
-    return web.FileResponse(html_path)
+    # Always revalidate, so phones pick up a new version right after a redeploy
+    # instead of showing a cached copy of the old page.
+    return web.FileResponse(html_path, headers={'Cache-Control': 'no-cache'})
 
 
 # --- App setup ---
