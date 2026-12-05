@@ -38,6 +38,8 @@ services:
       - AUTO_LOOKUP=${AUTO_LOOKUP:-true}
       # iTunes storefront(s) to search, in order (e.g. us,sg,tw).
       - LOOKUP_COUNTRIES=${LOOKUP_COUNTRIES:-us,sg}
+      # Seconds between iTunes searches (iTunes allows ~20/min).
+      - ITUNES_INTERVAL=${ITUNES_INTERVAL:-3}
       # Free key from https://acoustid.org/new-application (blank = skip fingerprinting).
       - ACOUSTID_KEY=${ACOUSTID_KEY:-}
       - MUSICBRAINZ=${MUSICBRAINZ:-true}

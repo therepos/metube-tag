@@ -30,24 +30,38 @@ ENSURE_NDIGNORE = os.environ.get('ENSURE_NDIGNORE', 'true').strip().lower() in (
 # PIN required to move files into the library or delete them (blank = no PIN).
 # Downloading and tagging stay open; this keeps strangers out of the library.
 ADMIN_PIN = os.environ.get('ADMIN_PIN', '').strip()
-_pin_fails = []          # times of recent wrong PINs (all clients)
-PIN_MAX_FAILS, PIN_WINDOW = 10, 600  # 10 wrong PINs in 10 min -> locked for the rest of the window
+_pin_fails = {}          # client -> times of recent wrong PINs
+PIN_MAX_FAILS, PIN_WINDOW = 10, 600   # per client: 10 wrong PINs in 10 min -> locked out
+PIN_MAX_FAILS_ALL = 50                # all clients together (in case client IDs are faked)
+
+
+def _client_id(request):
+    # Cloudflare sets CF-Connecting-IP and overwrites any client-supplied value.
+    return (request.headers.get('CF-Connecting-IP')
+            or request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
+            or request.remote or '?')
 
 
 def check_pin(request):
-    """None if allowed, else a 401/429 response. Locks after repeated wrong PINs."""
+    """None if allowed, else a 401/429 response. Locks a client out after
+    repeated wrong PINs, so the owner isn't locked out by someone else."""
     if not ADMIN_PIN:
         return None
     now = time.time()
-    _pin_fails[:] = [t for t in _pin_fails if now - t < PIN_WINDOW]
-    if len(_pin_fails) >= PIN_MAX_FAILS:
+    for k in list(_pin_fails):
+        _pin_fails[k] = [t for t in _pin_fails[k] if now - t < PIN_WINDOW]
+        if not _pin_fails[k]:
+            del _pin_fails[k]
+    who = _client_id(request)
+    if (len(_pin_fails.get(who, [])) >= PIN_MAX_FAILS
+            or sum(map(len, _pin_fails.values())) >= PIN_MAX_FAILS_ALL):
         return web.json_response({'status': 'error', 'msg': 'Too many wrong PINs, try again later', 'pin': True}, status=429)
     given = request.headers.get('X-Admin-Pin', '')
     if given and hmac.compare_digest(given.encode(), ADMIN_PIN.encode()):
         return None
     if given:
-        _pin_fails.append(now)
-        log.warning(f"Wrong admin PIN from {request.headers.get('CF-Connecting-IP') or request.remote}")
+        _pin_fails.setdefault(who, []).append(now)
+        log.warning(f"Wrong admin PIN from {who}")
     return web.json_response({'status': 'error', 'msg': 'PIN required' if not given else 'Wrong PIN', 'pin': True}, status=401)
 
 

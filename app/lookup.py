@@ -292,13 +292,26 @@ def _result(r, source):
 
 # --- iTunes -----------------------------------------------------------------
 
+# iTunes allows roughly 20 searches a minute; space every call (all files share it).
+ITUNES_INTERVAL = float(os.environ.get('ITUNES_INTERVAL', '3'))
+_itunes_last = 0.0
+_itunes_lock = asyncio.Lock()
+
+
 async def _itunes(session, term, country):
+    global _itunes_last
     params = {'term': term, 'entity': 'song', 'limit': '15', 'country': country}
-    async with session.get(ITUNES_URL, params=params) as resp:
-        if resp.status != 200:
-            raise RuntimeError(f'iTunes HTTP {resp.status}')
-        data = await resp.json(content_type=None)
-    await asyncio.sleep(0.5)  # stay well under iTunes' ~20/min limit
+    async with _itunes_lock:
+        wait = ITUNES_INTERVAL - (time.monotonic() - _itunes_last)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        try:
+            async with session.get(ITUNES_URL, params=params) as resp:
+                if resp.status != 200:
+                    raise RuntimeError(f'iTunes HTTP {resp.status}')
+                data = await resp.json(content_type=None)
+        finally:
+            _itunes_last = time.monotonic()
     return data.get('results', [])
 
 
@@ -385,7 +398,12 @@ def _credit(artists):
 async def _fingerprint(filepath):
     proc = await asyncio.create_subprocess_exec(
         'fpcalc', '-json', filepath, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-    out, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+    except asyncio.TimeoutError:
+        proc.kill()  # don't leave a stuck fpcalc behind
+        await proc.wait()
+        raise RuntimeError('fpcalc timed out')
     data = json.loads(out or b'{}')
     return int(data.get('duration') or 0), data.get('fingerprint')
 
@@ -646,8 +664,18 @@ async def cover_lookup(session, stem, tags, llm):
     return {'title': f'{title} (Cover)', 'artist': performer, 'album': '', 'source': 'cover'}
 
 
+# One lookup at a time: bounds load on AcoustID / iTunes / MusicBrainz / the
+# local model, however many files arrive or however often Auto-fill is pressed.
+_lookup_lock = asyncio.Lock()
+
+
 async def suggest(filepath, tags):
     """Return {'title','artist','album','source'} for a file. Never raises."""
+    async with _lookup_lock:
+        return await _suggest(filepath, tags)
+
+
+async def _suggest(filepath, tags):
     stem = os.path.splitext(os.path.basename(filepath))[0]
     if not ENABLED:
         return from_filename(stem, tags)
