@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import shutil
 import asyncio
@@ -100,6 +101,15 @@ def _within(child, parent):
     return child == parent or child.startswith(parent + os.sep)
 
 
+IN_PROGRESS_RE = re.compile(r'\.(temp|part|ytdl)(\.|$)|\.f\d+\.', re.I)
+
+
+def _is_in_progress(name):
+    """yt-dlp's partial/intermediate files (X.temp.m4a, X.part, X.f140.m4a):
+    not finished yet, so not listed, tagged or looked up."""
+    return bool(IN_PROGRESS_RE.search(name))
+
+
 def scan_files():
     """List audio files currently in the download folder, newest first,
     merged with any per-file session state."""
@@ -109,7 +119,7 @@ def scan_files():
     for root, dirs, names in os.walk(DOWNLOAD_DIR):
         dirs[:] = [d for d in dirs if not d.startswith('.')]
         for name in names:
-            if name.startswith('.'):
+            if name.startswith('.') or _is_in_progress(name):
                 continue
             path = os.path.join(root, name)
             if not is_audio_file(path):
