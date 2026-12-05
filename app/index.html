@@ -61,7 +61,7 @@
     /* Column header + rows share one grid template */
     .cols, .row, .drow {
       display: grid;
-      grid-template-columns: 78px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 190px;
+      grid-template-columns: 22px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 200px;
       gap: 10px; align-items: center;
     }
     .cols { padding: 6px 10px 8px; }
@@ -74,20 +74,27 @@
 
     .divider { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #b6bcc4; margin: 12px 0 2px; padding: 0 10px; }
 
-    .chip { justify-self: start; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 5px; white-space: nowrap; }
-    .chip-new { background: #dbeafe; color: #1d4ed8; }
-    .chip-tagged { background: #d1fae5; color: #047857; }
-    .chip-processing { background: #fef3c7; color: #92400e; }
-    .chip-skipped { background: #f1f2f4; color: #6b7280; }
-    .chip-error { background: #fce4e4; color: #b91c1c; }
-
     .fld { width: 100%; min-width: 0; font: inherit; font-size: 13px; color: #1a1a1a; background: #fff; border: 1px solid #d7dade; border-radius: 7px; padding: 7px 9px; }
     .fld::placeholder { color: #9aa1ab; }
     .fld:focus { outline: 2px solid #3b82f6; outline-offset: -1px; border-color: transparent; }
     .fld:disabled { opacity: .55; }
 
-    .chipwrap { justify-self: start; display: flex; flex-direction: column; gap: 3px; }
-    .chipwrap .src { font-size: 10px; color: #94a3b8; white-space: nowrap; }
+    .sel { width: 16px; height: 16px; margin: 0; accent-color: #3b82f6; cursor: pointer; justify-self: center; }
+    .row.selected, .drow.selected { background: rgba(59,130,246,.08); }
+    .row.err .fld { border-color: #f87171; }
+    .bulkbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 8px 10px; margin-bottom: 4px; border-radius: 9px; background: #eff6ff; }
+    .bulkbar .count { font-size: 13px; font-weight: 600; color: #1d4ed8; margin-right: 6px; }
+    .bbtn { font: inherit; font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
+      border-radius: 7px; border: 1px solid #d7dade; background: #fff; color: #374151; cursor: pointer; }
+    .bbtn svg { width: 15px; height: 15px; }
+    .bbtn:hover { background: #f3f4f6; }
+    .bbtn:disabled { opacity: .5; cursor: default; }
+    .bbtn.apply { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    .bbtn.move { background: #059669; border-color: #059669; color: #fff; }
+    .bbtn.del { color: #b91c1c; }
+    .bbtn.del.confirm { background: #dc2626; border-color: #dc2626; color: #fff; }
+    .bbtn.clear { border-color: transparent; background: transparent; color: #6b7280; margin-left: auto; }
     .acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
     .ibtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #6b7280; cursor: pointer; transition: background .12s, color .12s; }
     .ibtn svg { width: 18px; height: 18px; }
@@ -138,11 +145,12 @@
       .cols span { color: #6b7280; }
       .row:hover { background: rgba(59,130,246,.12); }
       .drow { border-color: #333; }
-      .chip-new { background: #1e3a5f; color: #7bb8f0; }
-      .chip-tagged { background: #1a3a2a; color: #6bcf8e; }
-      .chip-processing { background: #3a3520; color: #e0c060; }
-      .chip-skipped { background: #333; color: #9aa1ab; }
-      .chip-error { background: #4a2020; color: #f0a0a0; }
+      .bulkbar { background: #1e293b; }
+      .bulkbar .count { color: #93c5fd; }
+      .bbtn { background: #2a2f36; border-color: #3a4049; color: #d1d5db; }
+      .bbtn:hover { background: #333a43; }
+      .bbtn.clear { background: transparent; }
+      .row.selected, .drow.selected { background: rgba(59,130,246,.16); }
       .fld { background: #171a1f; color: #e5e5e5; border-color: #363b43; }
       .fld::placeholder { color: #6b7280; }
       .ibtn { color: #9aa1ab; }
@@ -156,10 +164,12 @@
     @media (max-width: 640px) {
       .drawer { max-height: 88vh; }
       .cols { display: none; }
-      .row, .drow { grid-template-columns: 1fr 1fr; }
-      .row .chipwrap, .drow .chip { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 8px; }
-      .row .input-filename, .drow .name { grid-column: 1 / -1; }
-      .acts { grid-column: 1 / -1; justify-content: flex-start; }
+      .row, .drow { grid-template-columns: 22px 1fr 1fr; row-gap: 8px; }
+      .row .sel, .drow .sel { grid-row: 1; grid-column: 1; }
+      .row .input-filename, .drow .name { grid-column: 2 / -1; }
+      .row .input-artist, .drow .artist { grid-column: 2; }
+      .row .input-album, .drow .album { grid-column: 3; }
+      .acts { grid-column: 2 / -1; justify-content: flex-start; }
     }
   </style>
 </head>
@@ -212,6 +222,10 @@ let ws;
 // Client-side drafts keyed by file path, so typed-but-not-applied edits survive
 // the disk-derived list refreshes.
 const drafts = {};
+// Paths ticked for bulk actions.
+const selected = new Set();
+// While a bulk action runs, per-file success toasts are suppressed.
+let quiet = false;
 
 function svg(inner) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
@@ -266,6 +280,8 @@ async function loadFiles() {
       if (drafts[f.path]) f.draft = drafts[f.path];
     }
     files = fresh;
+    const present = new Set(files.map(f => f.path));
+    for (const p of [...selected]) if (!present.has(p)) selected.delete(p);
     render();
   } catch (e) {
     console.error('Failed to load files:', e);
@@ -289,17 +305,12 @@ function draftFor(f) {
   };
 }
 
-// Where the prefilled values came from, shown under the status chip.
+// Where auto-filled values came from (shown in the Auto-fill toast).
 const SRC_LABEL = {
   acoustid: 'Auto · fingerprint', itunes: 'Auto · iTunes', musicbrainz: 'Auto · MusicBrainz',
   qwen: 'Auto · from filename (AI)', filename: 'Auto · from filename', cover: 'Auto · cover',
   tagged: 'Current tags',
 };
-function srcNote(f) {
-  if (drafts[f.path] || (f.draft && Object.keys(f.draft).length)) return '';
-  const label = f.suggest ? SRC_LABEL[f.suggest.source] : 'Looking up…';
-  return label ? `<span class="src">${esc(label)}</span>` : '';
-}
 
 function coverOn(f) {
   const d = drafts[f.path] || f.draft || {};
@@ -322,19 +333,17 @@ function render() {
     return;
   }
 
-  let html = '<div class="cols"><span>Status</span><span>Filename</span><span>Artist</span><span>Album</span><span class="right">Actions</span></div>';
+  const allSel = files.length > 0 && files.every(f => selected.has(f.path));
+  let html = selected.size ? bulkBar() : '';
+  html += `<div class="cols"><input type="checkbox" class="sel" id="sel-all" ${allSel ? 'checked' : ''} title="Select all" aria-label="Select all"><span>Filename</span><span>Artist</span><span>Album</span><span class="right">Actions</span></div>`;
 
   for (const {f, i} of active) {
-    const chip = f.status === 'new' ? ['chip-new', 'New']
-      : f.status === 'processing' ? ['chip-processing', 'Working']
-      : ['chip-error', 'Error'];
     const dis = f.status === 'processing' ? 'disabled' : '';
     const draft = draftFor(f);
 
     const actions = f.status === 'processing'
       ? `<span class="ibtn" title="Applying…"><span class="spin"></span></span>`
       : `
-        <button class="ibtn del" data-action="delete" data-index="${i}" title="Delete" aria-label="Delete">${ICON.del}</button>
         <button class="ibtn auto" data-action="auto" data-index="${i}" title="Auto-fill: look up title, artist and album again" aria-label="Auto-fill">${ICON.auto}</button>
         <button class="ibtn cover ${coverOn(f) ? 'on' : ''}" data-action="cover" data-index="${i}" title="Embed default cover" aria-label="Embed default cover">${ICON.cover}</button>
         <button class="ibtn apply" data-action="tag" data-index="${i}" title="Apply tags" aria-label="Apply tags">${ICON.apply}</button>
@@ -342,8 +351,8 @@ function render() {
         <button class="ibtn ignore" data-action="skip" data-index="${i}" title="Ignore" aria-label="Ignore">${ICON.ignore}</button>`;
 
     html += `
-      <div class="row" data-index="${i}">
-        <span class="chipwrap"><span class="chip ${chip[0]}">${chip[1]}</span>${srcNote(f)}</span>
+      <div class="row ${selected.has(f.path) ? 'selected' : ''} ${f.status === 'error' ? 'err' : ''}" data-index="${i}" ${f.status === 'error' ? 'title="Applying failed — try again"' : ''}>
+        <input type="checkbox" class="sel" data-index="${i}" ${selected.has(f.path) ? 'checked' : ''} aria-label="Select">
         <input type="text" class="fld input-filename" placeholder="${escAttr(stemOf(f.filename))}" value="${escAttr(draft.custom_filename ?? '')}" ${dis} aria-label="Filename" />
         <input type="text" class="fld input-artist" placeholder="Artist" value="${escAttr(draft.artist ?? '')}" ${dis} aria-label="Artist" />
         <input type="text" class="fld input-album" placeholder="Album" value="${escAttr(draft.album ?? '')}" ${dis} aria-label="Album" />
@@ -354,19 +363,17 @@ function render() {
   if (done.length > 0) {
     html += '<div class="divider">Done</div>';
     for (const {f, i} of done) {
-      const chip = f.status === 'tagged' ? ['chip-tagged', 'Tagged'] : ['chip-skipped', 'Skipped'];
       const meta = f.meta || {};
       const tags = f.tags || {};
       const artist = tags.artist || meta.artist || '';
       const album = tags.album || meta.album || '';
       html += `
-        <div class="drow" data-index="${i}">
-          <span class="chip ${chip[0]}">${chip[1]}</span>
+        <div class="drow ${selected.has(f.path) ? 'selected' : ''}" data-index="${i}">
+          <input type="checkbox" class="sel" data-index="${i}" ${selected.has(f.path) ? 'checked' : ''} aria-label="Select">
           <span class="dcell name" title="${escAttr(f.filename)}">${esc(f.filename)}</span>
-          <span class="dcell ${artist ? '' : 'empty'}">${artist ? esc(artist) : '—'}</span>
-          <span class="dcell ${album ? '' : 'empty'}">${album ? esc(album) : '—'}</span>
+          <span class="dcell artist ${artist ? '' : 'empty'}">${artist ? esc(artist) : '—'}</span>
+          <span class="dcell album ${album ? '' : 'empty'}">${album ? esc(album) : '—'}</span>
           <div class="acts">
-            <button class="ibtn del" data-action="delete" data-index="${i}" title="Delete" aria-label="Delete">${ICON.del}</button>
             ${f.status === 'tagged' ? `<button class="ibtn" data-action="retag" data-index="${i}" title="Re-tag" aria-label="Re-tag">${ICON.retag}</button>` : `<button class="ibtn" data-action="retag" data-index="${i}" title="Tag it" aria-label="Tag it">${ICON.retag}</button>`}
             <button class="ibtn move" data-action="move" data-index="${i}" title="Move to library" aria-label="Move to library">${ICON.move}</button>
           </div>
@@ -378,7 +385,35 @@ function render() {
   wireEvents();
 }
 
+function bulkBar() {
+  return `
+    <div class="bulkbar">
+      <span class="count">${selected.size} selected</span>
+      <button class="bbtn" data-bulk="auto" title="Look up title, artist and album again">${ICON.auto}Auto-fill</button>
+      <button class="bbtn apply" data-bulk="tag" title="Apply the tags shown">${ICON.apply}Apply</button>
+      <button class="bbtn move" data-bulk="move" title="Move to library">${ICON.move}Move</button>
+      <button class="bbtn del" data-bulk="delete" title="Delete">${ICON.del}Delete</button>
+      <button class="bbtn clear" data-bulk="clear">Clear</button>
+    </div>`;
+}
+
 function wireEvents() {
+  const all = document.getElementById('sel-all');
+  if (all) all.addEventListener('change', () => {
+    if (all.checked) files.forEach(f => selected.add(f.path)); else selected.clear();
+    render();
+  });
+  fileList.querySelectorAll('input.sel[data-index]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const f = files[parseInt(cb.dataset.index, 10)];
+      if (!f) return;
+      if (cb.checked) selected.add(f.path); else selected.delete(f.path);
+      render();
+    });
+  });
+  fileList.querySelectorAll('button[data-bulk]').forEach(btn => {
+    btn.addEventListener('click', () => runBulk(btn.dataset.bulk, btn));
+  });
   fileList.querySelectorAll('button[data-action]').forEach(btn => {
     const idx = parseInt(btn.dataset.index, 10);
     const action = btn.dataset.action;
@@ -408,7 +443,7 @@ function wireEvents() {
       f.draft = draft;
       drafts[f.path] = draft;
     };
-    row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', sync));
+    row.querySelectorAll('input.fld').forEach(inp => inp.addEventListener('input', sync));
   });
 }
 
@@ -494,11 +529,10 @@ async function moveFile(idx) {
 
 // Auto-fill button: search again and put the result in the boxes (replacing
 // whatever is typed there). Nothing is written to the file until Apply.
-async function autoFill(idx, btn) {
+async function autoFill(idx, btn = null) {
   const f = files[idx];
-  if (!f || btn.disabled) return;
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span>';
+  if (!f || btn?.disabled) return;
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
   try {
     const res = await fetch('/tagger/lookup', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
@@ -516,8 +550,7 @@ async function autoFill(idx, btn) {
   } catch (e) {
     console.error('Auto-fill failed:', e);
     showToast('Auto-fill failed', 'error');
-    btn.disabled = false;
-    btn.innerHTML = ICON.auto;
+    if (btn) { btn.disabled = false; btn.innerHTML = ICON.auto; }
   }
 }
 
@@ -579,8 +612,48 @@ async function deleteFile(idx) {
   }
 }
 
+// Bulk actions run one file at a time, re-finding each file by path because
+// tagging renames files and every step refreshes the list.
+let bulkDeleteTimer;
+async function runBulk(action, btn) {
+  if (action === 'clear') { selected.clear(); render(); return; }
+  if (action === 'delete' && !btn.classList.contains('confirm')) {
+    btn.classList.add('confirm');
+    btn.lastChild.textContent = 'Confirm delete';
+    clearTimeout(bulkDeleteTimer);
+    bulkDeleteTimer = setTimeout(() => render(), 3000);
+    return;
+  }
+  clearTimeout(bulkDeleteTimer);
+  const paths = [...selected];
+  fileList.querySelectorAll('.bbtn').forEach(b => { b.disabled = true; });
+  quiet = true;
+  let done = 0;
+  try {
+    for (const p of paths) {
+      const idx = files.findIndex(f => f.path === p);
+      if (idx < 0) continue;
+      const f = files[idx];
+      const isDone = f.status === 'tagged' || f.status === 'skipped';
+      if (action === 'auto' && !isDone) await autoFill(idx);
+      else if (action === 'tag' && !isDone) await tagFile(idx);
+      else if (action === 'move') await moveFile(idx);
+      else if (action === 'delete') await deleteFile(idx);
+      else continue;
+      done++;
+    }
+  } finally {
+    quiet = false;
+  }
+  if (action !== 'auto') selected.clear();
+  await loadFiles();
+  const verb = {auto: 'Auto-filled', tag: 'Tagged', move: 'Moved', delete: 'Deleted'}[action];
+  showToast(`${verb} ${done} file${done === 1 ? '' : 's'}`);
+}
+
 let toastTimer;
 function showToast(message, kind = 'success') {
+  if (quiet && kind === 'success') return;
   const toast = document.getElementById('toast');
   toast.textContent = message;
   toast.className = 'toast show ' + kind;
