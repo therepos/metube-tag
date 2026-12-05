@@ -61,7 +61,7 @@
     /* Column header + rows share one grid template */
     .cols, .row, .drow {
       display: grid;
-      grid-template-columns: 22px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 200px;
+      grid-template-columns: 22px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 170px;
       gap: 10px; align-items: center;
     }
     .cols { padding: 6px 10px 8px; }
@@ -347,7 +347,6 @@ function render() {
         <button class="ibtn auto" data-action="auto" data-index="${i}" title="Auto-fill: look up title, artist and album again" aria-label="Auto-fill">${ICON.auto}</button>
         <button class="ibtn cover ${coverOn(f) ? 'on' : ''}" data-action="cover" data-index="${i}" title="Embed default cover" aria-label="Embed default cover">${ICON.cover}</button>
         <button class="ibtn apply" data-action="tag" data-index="${i}" title="Apply tags" aria-label="Apply tags">${ICON.apply}</button>
-        <button class="ibtn move" data-action="move" data-index="${i}" title="Move to library" aria-label="Move to library">${ICON.move}</button>
         <button class="ibtn ignore" data-action="skip" data-index="${i}" title="Ignore" aria-label="Ignore">${ICON.ignore}</button>`;
 
     html += `
@@ -375,8 +374,7 @@ function render() {
           <span class="dcell album ${album ? '' : 'empty'}">${album ? esc(album) : '—'}</span>
           <div class="acts">
             ${f.status === 'tagged' ? `<button class="ibtn" data-action="retag" data-index="${i}" title="Re-tag" aria-label="Re-tag">${ICON.retag}</button>` : `<button class="ibtn" data-action="retag" data-index="${i}" title="Tag it" aria-label="Tag it">${ICON.retag}</button>`}
-            <button class="ibtn move" data-action="move" data-index="${i}" title="Move to library" aria-label="Move to library">${ICON.move}</button>
-          </div>
+              </div>
         </div>`;
     }
   }
