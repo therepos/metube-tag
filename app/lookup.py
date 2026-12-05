@@ -66,6 +66,8 @@ NOISE = [
 NOISE_RE = re.compile('|'.join(NOISE), re.I)
 OPEN, CLOSE = r'\(\[\{【〔（「『《', r'\)\]\}】〕）」』》'
 BRACKETS_RE = re.compile(f'[{OPEN}][^{CLOSE}]*[{CLOSE}]')
+# East-Asian titles usually put the song name in these brackets: 周杰倫【開不了口】.
+TITLE_BR_RE = re.compile(r'[【《「『〔]([^】》」』〕]+)[】》」』〕]')
 FEAT_RE = re.compile(r'\s+(feat\.?|ft\.?|featuring)\s+.*$', re.I)
 DASH_RE = re.compile(r'\s*[-–—|~]+\s*')
 SPLIT_RE = re.compile(r'\s+[-–—|]\s+|[-–—]\s+')
@@ -135,10 +137,28 @@ def _split(stem):
     return [p.strip() for p in SPLIT_RE.split(clean(stem)) if p.strip()]
 
 
+def _bracket_title(stem):
+    """Song name from 【...】/《...》-style brackets, preferring the original script
+    when the brackets hold both ("開不了口 I Find It Hard To Say" -> "開不了口")."""
+    for m in TITLE_BR_RE.finditer(stem):
+        c = clean(m.group(1))
+        if not c:
+            continue
+        if CJK_RE.search(c):
+            cjk = re.sub(r'\s+', ' ', re.sub(r'[A-Za-z0-9\'’.,&!?]+', ' ', c)).strip()
+            if cjk:
+                return cjk
+        return c
+    return ''
+
+
 def _queries(stem, tags):
     """A few search strings, most specific first."""
     flat = DASH_RE.sub(' ', clean(stem)).strip()
     out = [flat]
+    br = _bracket_title(stem)
+    if br:
+        out = [f'{flat} {br}'.strip(), br] + out
     if CJK_RE.search(flat):
         # Mixed titles ("小幸运 Xiao Xingyun - 田馥甄 Hebe Tian") search best by script.
         out.append(re.sub(r'\s+', ' ', re.sub(r'[A-Za-z0-9\'’.,&]+', ' ', flat)).strip())
@@ -151,7 +171,7 @@ def _queries(stem, tags):
         if len(q) >= 2 and q.lower() not in seen:
             seen.add(q.lower())
             uniq.append(q)
-    return uniq[:4]
+    return uniq[:5]
 
 
 # --- choosing a database result ---------------------------------------------
@@ -469,6 +489,9 @@ def _pairs(stem, tags, llm):
     if llm and llm.get('artist'):
         pairs.append((llm['title'], llm['artist']))
     parts = _split(stem)
+    br = _bracket_title(stem)
+    if br and len(parts) < 2:
+        pairs.append((br, clean(stem)))
     if len(parts) >= 2:
         pairs += [(parts[1], parts[0]), (parts[0], parts[1])]  # "Artist - Title" or "Title - Artist"
     if _tag_artist(tags):
@@ -489,6 +512,9 @@ def from_filename(stem, tags, llm=None):
                 'album': album, 'source': 'qwen'}
     parts = _split(stem)
     artist = _tag_artist(tags)
+    br = _bracket_title(stem)
+    if br and len(parts) < 2:
+        return {'title': br, 'artist': artist or clean(stem), 'album': album, 'source': 'filename'}
     if len(parts) >= 2:
         return {'title': parts[1], 'artist': artist or parts[0], 'album': album, 'source': 'filename'}
     return {'title': clean(stem), 'artist': artist, 'album': album, 'source': 'filename'}
