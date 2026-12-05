@@ -510,20 +510,45 @@ async function tagFile(idx) {
   }
 }
 
-async function moveFile(idx) {
-  const f = files[idx];
-  if (!f) return;
-  try {
-    const resp = await fetch('/tagger/move', {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
+// Move and Delete need the admin PIN (if the server sets one). It is asked for
+// once per device and remembered in this browser.
+const PIN_KEY = 'tagger_admin_pin';
+function storedPin() { try { return localStorage.getItem(PIN_KEY) || ''; } catch { return ''; } }
+function savePin(v) { try { v ? localStorage.setItem(PIN_KEY, v) : localStorage.removeItem(PIN_KEY); } catch {} }
+
+// POST with the PIN; on "PIN required/wrong" ask once and retry.
+// Returns the parsed result, or null if the user cancelled the PIN prompt.
+async function adminPost(url, body) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Admin-Pin': storedPin()},
+      body: JSON.stringify(body),
     });
     const result = await resp.json();
-    if (result.status === 'error') { showToast('Move failed: ' + result.msg, 'error'); return; }
+    if (!result.pin || resp.status === 429) return result;
+    savePin('');
+    const pin = window.prompt(result.msg === 'Wrong PIN' ? 'Wrong PIN. Enter the PIN:' : 'Enter the PIN to move or delete files:');
+    if (!pin) return null;
+    savePin(pin.trim());
+  }
+  return {status: 'error', msg: 'Wrong PIN'};
+}
+
+async function moveFile(idx) {
+  const f = files[idx];
+  if (!f) return false;
+  try {
+    const result = await adminPost('/tagger/move', {path: f.path});
+    if (result === null) return 'abort';
+    if (result.status === 'error') { showToast('Move failed: ' + result.msg, 'error'); return result.pin ? 'abort' : false; }
     delete drafts[f.path];
     showToast('Moved to library: ' + f.filename, 'success');
     await loadFiles();
+    return true;
   } catch (e) {
     showToast('Move failed: ' + e.message, 'error');
+    return false;
   }
 }
 
@@ -597,18 +622,18 @@ function armOrDelete(idx, btn) {
 
 async function deleteFile(idx) {
   const f = files[idx];
-  if (!f) return;
+  if (!f) return false;
   try {
-    const resp = await fetch('/tagger/delete', {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
-    });
-    const result = await resp.json();
-    if (result.status === 'error') { showToast('Delete failed: ' + result.msg, 'error'); return; }
+    const result = await adminPost('/tagger/delete', {path: f.path});
+    if (result === null) return 'abort';
+    if (result.status === 'error') { showToast('Delete failed: ' + result.msg, 'error'); return result.pin ? 'abort' : false; }
     delete drafts[f.path];
     showToast('Deleted: ' + f.filename, 'success');
     await loadFiles();
+    return true;
   } catch (e) {
     showToast('Delete failed: ' + e.message, 'error');
+    return false;
   }
 }
 
@@ -637,8 +662,11 @@ async function runBulk(action, btn) {
       const isDone = f.status === 'tagged' || f.status === 'skipped';
       if (action === 'auto' && !isDone) await autoFill(idx);
       else if (action === 'tag' && !isDone) await tagFile(idx);
-      else if (action === 'move') await moveFile(idx);
-      else if (action === 'delete') await deleteFile(idx);
+      else if (action === 'move' || action === 'delete') {
+        const ok = await (action === 'move' ? moveFile(idx) : deleteFile(idx));
+        if (ok === 'abort') break;  // PIN cancelled or refused: stop the batch
+        if (!ok) continue;
+      }
       else continue;
       done++;
     }
