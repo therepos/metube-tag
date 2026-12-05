@@ -16,6 +16,7 @@ Deploy via docker compose.
 │       └── default_cover.png   # Default cover art
 ├── Dockerfile
 ├── docker-compose.yml
+├── stack.env               # Portainer environment variables template
 └── README.md
 ```
 
