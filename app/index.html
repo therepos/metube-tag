@@ -95,6 +95,8 @@
     .ibtn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
     .ibtn:disabled { opacity: .5; cursor: default; }
     .ibtn.cover.on { color: #3b82f6; background: #dbeafe; }
+    .ibtn.auto { color: #7c3aed; }
+    .ibtn.auto:hover { background: rgba(124,58,237,.10); }
     .ibtn.apply { color: #fff; background: #3b82f6; }
     .ibtn.apply:hover { background: #2563eb; }
     .ibtn.move { color: #fff; background: #059669; }
@@ -220,6 +222,7 @@ const ICON = {
   move:   svg('<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>'),
   ignore: svg('<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><path d="M1 1l22 22"/>'),
   del:    svg('<path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/><path d="M10 11v6M14 11v6"/>'),
+  auto:   svg('<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/>'),
   retag:  svg('<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>'),
 };
 
@@ -332,6 +335,7 @@ function render() {
       ? `<span class="ibtn" title="Applying…"><span class="spin"></span></span>`
       : `
         <button class="ibtn del" data-action="delete" data-index="${i}" title="Delete" aria-label="Delete">${ICON.del}</button>
+        <button class="ibtn auto" data-action="auto" data-index="${i}" title="Auto-fill: look up title, artist and album again" aria-label="Auto-fill">${ICON.auto}</button>
         <button class="ibtn cover ${coverOn(f) ? 'on' : ''}" data-action="cover" data-index="${i}" title="Embed default cover" aria-label="Embed default cover">${ICON.cover}</button>
         <button class="ibtn apply" data-action="tag" data-index="${i}" title="Apply tags" aria-label="Apply tags">${ICON.apply}</button>
         <button class="ibtn move" data-action="move" data-index="${i}" title="Move to library" aria-label="Move to library">${ICON.move}</button>
@@ -384,6 +388,7 @@ function wireEvents() {
       else if (action === 'skip') skipFile(idx);
       else if (action === 'retag') retagFile(idx);
       else if (action === 'cover') toggleCover(idx, btn);
+      else if (action === 'auto') autoFill(idx, btn);
       else if (action === 'delete') armOrDelete(idx, btn);
     });
   });
@@ -484,6 +489,35 @@ async function moveFile(idx) {
     await loadFiles();
   } catch (e) {
     showToast('Move failed: ' + e.message, 'error');
+  }
+}
+
+// Auto-fill button: search again and put the result in the boxes (replacing
+// whatever is typed there). Nothing is written to the file until Apply.
+async function autoFill(idx, btn) {
+  const f = files[idx];
+  if (!f || btn.disabled) return;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>';
+  try {
+    const res = await fetch('/tagger/lookup', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: f.path}),
+    });
+    const s = await res.json();
+    if (!res.ok) throw new Error(s.error || res.status);
+    const prev = drafts[f.path] || {};
+    drafts[f.path] = {
+      custom_filename: s.title || '', artist: s.artist || '', album: s.album || '',
+      use_default_cover: prev.use_default_cover ?? true,
+    };
+    f.suggest = s;
+    render();
+    showToast(`Auto-filled from ${(SRC_LABEL[s.source] || s.source).replace('Auto · ', '')}`);
+  } catch (e) {
+    console.error('Auto-fill failed:', e);
+    showToast('Auto-fill failed', 'error');
+    btn.disabled = false;
+    btn.innerHTML = ICON.auto;
   }
 }
 
