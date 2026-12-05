@@ -287,9 +287,31 @@ async def _itunes(session, term, country):
     return data.get('results', [])
 
 
+HANGUL_RE = re.compile(r'[\uac00-\ud7af]')
+KANA_RE = re.compile(r'[\u3040-\u30ff]')
+
+
+def _stores(text):
+    """iTunes storefronts to search: for Chinese/Japanese/Korean names, the store
+    that lists the artist in that language comes first (the US store has
+    "Jay Chou / Fantasy", the Taiwan store 周杰倫 / 范特西)."""
+    first = []
+    if HANGUL_RE.search(text):
+        first = ['kr']
+    elif KANA_RE.search(text):
+        first = ['jp']
+    elif CJK_RE.search(text):
+        first = ['tw', 'hk']
+    out = []
+    for c in first + COUNTRIES:
+        if c not in out:
+            out.append(c)
+    return out
+
+
 async def _itunes_all(session, queries):
     results = []
-    for country in COUNTRIES:
+    for country in _stores(' '.join(queries)):
         for q in queries:
             try:
                 results += await _itunes(session, q, country)
@@ -301,7 +323,7 @@ async def _itunes_all(session, queries):
 async def itunes_lookup(session, stem, tags, queries=None):
     results, fallback = [], None
     want_cjk = bool(CJK_RE.search(stem))
-    for country in COUNTRIES:
+    for country in _stores(_hint_text(stem, tags)):
         for q in queries or _queries(stem, tags):
             try:
                 results += await _itunes(session, q, country)
@@ -309,7 +331,9 @@ async def itunes_lookup(session, stem, tags, queries=None):
                 log.warning(f'iTunes search failed for {q!r}: {e}')
                 continue
             cjk_results = [r for r in results if CJK_RE.search(r.get('trackName', '') + r.get('artistName', ''))]
-            hit = (want_cjk and pick(cjk_results, stem, tags)) or pick(results, stem, tags)
+            cjk_album = [r for r in cjk_results if CJK_RE.search(r.get('collectionName', ''))]
+            hit = (want_cjk and (pick(cjk_album, stem, tags) or pick(cjk_results, stem, tags))) \
+                or pick(results, stem, tags)
             if not hit:
                 continue
             # For a Chinese/Japanese/Korean filename keep looking for a result in
@@ -601,9 +625,15 @@ async def suggest(filepath, tags):
                 if hit:
                     # MusicBrainz often lists a hits compilation first; iTunes usually
                     # has the original album, so use its album when it has this song.
-                    alt = await itunes_lookup(session, stem, tags, [f"{hit['artist']} {clean(hit['title'])}"])
-                    if alt and alt['album'] and _norm(localize(alt, stem)['title']) == _norm(localize(hit, stem)['title']):
+                    # The fingerprint already proved the song, so it counts as evidence here.
+                    known = {**tags, 'title': hit['title'], 'artist': hit['artist']}
+                    alt = await itunes_lookup(session, stem, known, [f"{hit['artist']} {clean(hit['title'])}"])
+                    if alt and alt['album'] and _norm(clean(alt['title'])) == _norm(clean(hit['title'])):
                         hit = {**hit, 'album': alt['album']}
+                        # Prefer the store's Chinese/Japanese/Korean spelling when it has one.
+                        for key in ('title', 'artist'):
+                            if CJK_RE.search(alt[key]) and _norm(alt[key]) == _norm(hit[key]):
+                                hit[key] = alt[key]
                     return _log(stem, hit)
             except Exception as e:
                 log.warning(f'AcoustID failed for {stem!r}: {e}')
