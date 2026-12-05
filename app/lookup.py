@@ -69,9 +69,10 @@ BRACKETS_RE = re.compile(f'[{OPEN}][^{CLOSE}]*[{CLOSE}]')
 # East-Asian titles usually put the song name in these brackets: 周杰倫【開不了口】.
 TITLE_BR_RE = re.compile(r'[【《「『〔]([^】》」』〕]+)[】》」』〕]')
 VERSION_RE = re.compile(r'\b(piano|instrumental|karaoke|music box|lullaby|cover|remix|live|acoustic|orchestral?|guitar|8-bit|sped up|slowed|nightcore)\b|伴奏|钢琴|鋼琴|纯音乐|純音樂|翻唱')
-FEAT_RE = re.compile(r'\s+(feat\.?|ft\.?|featuring)\s+.*$', re.I)
-DASH_RE = re.compile(r'\s*[-–—|~]+\s*')
-SPLIT_RE = re.compile(r'\s+[-–—|]\s+|[-–—]\s+')
+# "Kato Feat. Jon - Song": drop only the featured name, not the rest of the title.
+FEAT_RE = re.compile(r'\s+(feat\.?|ft\.?|featuring)\s+[^-–—|｜(\[（【]*', re.I)
+DASH_RE = re.compile(r'\s*[-–—|｜~]+\s*')
+SPLIT_RE = re.compile(r'\s+[-–—|｜]\s+|[-–—]\s+|\s*｜\s*')
 CJK_RE = re.compile(r'[぀-ヿ㐀-鿿豈-﫿가-힯]')
 SUFFIX_RE = re.compile(r'\s+-\s+(single|ep)$', re.I)
 TOPIC_RE = re.compile(r'\s*-\s*topic$|vevo$|\s+official$', re.I)
@@ -153,6 +154,16 @@ def _bracket_title(stem):
     return ''
 
 
+def _wanted_version(stem):
+    """A version the filename asks for, e.g. "(Nightwhisper Remix)" or "(Live)"."""
+    for m in BRACKETS_RE.finditer(stem):
+        inner = m.group(0)[1:-1].strip()
+        found = [v.group(0) for v in VERSION_RE.finditer(inner.lower())]
+        if found and not all(v in ('cover', '翻唱') for v in found):
+            return inner
+    return ''
+
+
 def _segments(stem):
     """Pieces of the filename that each name one thing (artist part, title part)."""
     segs = [clean(m.group(0)[1:-1]) for m in BRACKETS_RE.finditer(stem)]
@@ -224,6 +235,7 @@ def pick(results, stem, tags):
     has_artist_hint = (len(_split(stem)) >= 2 or bool(tags.get('artist'))
                        or bool(_bracket_title(stem) and clean(stem)))  # 周杰倫【開不了口】
     hint_text = _norm(_hint_text(stem, tags))
+    wanted = _wanted_version(stem)
     best, best_score = None, 0.0
     for rank, r in enumerate(results):
         if r.get('kind') not in (None, 'song'):
@@ -236,6 +248,9 @@ def pick(results, stem, tags):
         extra = ' '.join(BRACKETS_RE.findall(r.get('trackName', ''))) + ' ' + \
             ' '.join(SPLIT_RE.split(r.get('trackName', ''))[1:])
         if any(_norm(m.group(0)) not in hint_text for m in VERSION_RE.finditer(extra.lower())):
+            continue
+        # ...and the version the filename does ask for (a remix needs that remix).
+        if wanted and _coverage(wanted, set(_units(r.get('trackName', '')))) < 1.0:
             continue
         if artist_cov < 0.5 and (has_artist_hint or not (title_cov == 1.0 and rank < 3)):
             continue
@@ -486,7 +501,8 @@ LLM_SYSTEM = (
     "Copy names EXACTLY as they are written in the input: never translate, "
     "romanize, correct, complete or invent a name. If a name is given both in its "
     "original script and in romanized/English form, return only the original-script form. "
-    "title: the song's name, without words like Official Video, Lyrics, HD, Cover. "
+    "title: the song's name, without words like Official Video, Lyrics, HD, Cover, but keep a "
+    "version label such as (XYZ Remix), (Live) or (Acoustic) if the input has one. "
     "artist: who performs THIS recording (for a cover, the cover singer). "
     "original_artist: for a cover, the original artist if the input names one. "
     "is_cover: true only if the input says it is a cover. Use \"\" for anything not in the input."
@@ -590,11 +606,16 @@ def from_filename(stem, tags, llm=None):
     parts = _split(stem)
     artist = _tag_artist(tags)
     br = _bracket_title(stem)
+    wanted = _wanted_version(stem)
     if br and len(parts) < 2:
-        return {'title': br, 'artist': artist or clean(stem), 'album': album, 'source': 'filename'}
-    if len(parts) >= 2:
-        return {'title': parts[1], 'artist': artist or parts[0], 'album': album, 'source': 'filename'}
-    return {'title': clean(stem), 'artist': artist, 'album': album, 'source': 'filename'}
+        title, artist = br, artist or clean(stem)
+    elif len(parts) >= 2:
+        title, artist = parts[1], artist or parts[0]
+    else:
+        title = clean(stem)
+    if wanted and not _contains(title, wanted):
+        title = f'{title} ({wanted})'  # keep "(Nightwhisper Remix)", "(Live)"...
+    return {'title': title, 'artist': artist, 'album': album, 'source': 'filename'}
 
 
 async def cover_lookup(session, stem, tags, llm):
