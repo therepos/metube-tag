@@ -33,6 +33,8 @@ services:
       # -> local LLM filename split -> MusicBrainz -> "Artist - Title" filename split.
       # Values come from the stack's environment variables (Portainer: Stack ->
       # Environment variables) so keys stay out of this public repo.
+      # PIN needed to move files into the library or delete them (blank = no PIN).
+      - ADMIN_PIN=${ADMIN_PIN:-}
       - AUTO_LOOKUP=${AUTO_LOOKUP:-true}
       # iTunes storefront(s) to search, in order (e.g. us,sg,tw).
       - LOOKUP_COUNTRIES=${LOOKUP_COUNTRIES:-us,sg}

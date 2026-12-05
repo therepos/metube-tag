@@ -1,4 +1,5 @@
 import os
+import hmac
 import re
 import time
 import shutil
@@ -26,6 +27,30 @@ ENSURE_NDIGNORE = os.environ.get('ENSURE_NDIGNORE', 'true').strip().lower() in (
 # or is later deleted, that image is orphaned. Periodically remove image files
 # that have no matching audio/partial sibling (and are older than the guard age,
 # so a thumbnail for an in-progress download is never touched).
+# PIN required to move files into the library or delete them (blank = no PIN).
+# Downloading and tagging stay open; this keeps strangers out of the library.
+ADMIN_PIN = os.environ.get('ADMIN_PIN', '').strip()
+_pin_fails = []          # times of recent wrong PINs (all clients)
+PIN_MAX_FAILS, PIN_WINDOW = 10, 600  # 10 wrong PINs in 10 min -> locked for the rest of the window
+
+
+def check_pin(request):
+    """None if allowed, else a 401/429 response. Locks after repeated wrong PINs."""
+    if not ADMIN_PIN:
+        return None
+    now = time.time()
+    _pin_fails[:] = [t for t in _pin_fails if now - t < PIN_WINDOW]
+    if len(_pin_fails) >= PIN_MAX_FAILS:
+        return web.json_response({'status': 'error', 'msg': 'Too many wrong PINs, try again later', 'pin': True}, status=429)
+    given = request.headers.get('X-Admin-Pin', '')
+    if given and hmac.compare_digest(given.encode(), ADMIN_PIN.encode()):
+        return None
+    if given:
+        _pin_fails.append(now)
+        log.warning(f"Wrong admin PIN from {request.headers.get('CF-Connecting-IP') or request.remote}")
+    return web.json_response({'status': 'error', 'msg': 'PIN required' if not given else 'Wrong PIN', 'pin': True}, status=401)
+
+
 CLEAN_ORPHAN_THUMBS = os.environ.get('CLEAN_ORPHAN_THUMBS', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 ORPHAN_AGE_SECS = int(os.environ.get('ORPHAN_AGE_SECS', '300'))
 SWEEP_INTERVAL_SECS = 60
@@ -339,6 +364,9 @@ async def api_tag(request):
 
 async def api_move(request):
     """Move a file out of the download folder into the music library."""
+    denied = check_pin(request)
+    if denied:
+        return denied
     data = await request.json()
     path = data.get('path')
     if not path:
@@ -415,6 +443,9 @@ async def api_reset(request):
 
 async def api_delete(request):
     """Delete a file from the download folder, plus any stray same-name thumbnail."""
+    denied = check_pin(request)
+    if denied:
+        return denied
     data = await request.json()
     path = data.get('path')
     if not path:
